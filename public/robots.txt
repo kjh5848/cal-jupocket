@@ -5,11 +5,10 @@
 # 그룹을 파면 아래 Disallow 가 그 봇에게만 사라진다. 한 줄 허용하려다
 # 잠가둔 곳이 열린다.
 #
-# AI 크롤러 정책은 이 파일이 정하지 않는다 — Cloudflare 대시보드의 관리형
-# robots.txt 가 이 내용 앞에 자기 블록을 붙인다(현재 GPTBot·ClaudeBot·
-# Google-Extended·CCBot·Applebot-Extended 등에 Disallow: / ). 바꾸려면
-# 거기서 끈다. 파일에서 Allow 로 덮어쓰려 하면 같은 봇에 Disallow 와
-# Allow 가 동시에 걸린 모순된 파일이 된다.
+# AI 크롤러(GPTBot·ClaudeBot·Google-Extended 등)는 막지 않는다. 2026-11-29 에
+# Cloudflare 대시보드의 관리형 robots.txt 를 꺼서, 예전에 이 내용 앞에 붙던
+# Disallow: / 블록이 없어졌다. 지금은 이 파일이 라이브에 그대로 나간다.
+# 다시 막으려면 Cloudflare 에서 켠다 — 여기에 봇별 그룹을 파지 않는다(위 이유).
 #
 # 검색에 내보내지 않는 곳:
 #   /oauth/     Threads 인증 코드를 받는 일회성 유틸리티
