@@ -7,7 +7,11 @@
  * 최종 판단은 은행·보증기관 심사다. 순수 함수만 있고 DOM 은 없다.
  */
 import raw from "../rates/housing-loans-2026.json";
-import { formatManwon, formatWonAsManwon, type Answers, type Option, type Result, type Section, type Step, type Topic } from "./guide-engine";
+import docsRaw from "../rates/housing-loan-docs-2026.json";
+import answersRaw from "./housing-loan-answers.json";
+import { TERMS } from "./housing-loan-terms";
+import { scheduleFor } from "./housing-loan-schedule";
+import { formatManwon, formatWonAsManwon, type Answers, type DocGuide, type Option, type QaConfig, type Result, type Section, type Step, type Topic } from "./guide-engine";
 
 type Region<T = number> = { capital: T; other: T };
 
@@ -26,6 +30,8 @@ export interface Product {
   id: string;
   name: string;
   kind: "jeonse" | "wolse" | "buy";
+  /** 신청시기 규칙(lib/housing-loan-schedule.ts): rent=잔금·전입 빠른 날부터 · contract-end=계약 만기일 이내 · buy=소유권이전등기 전 */
+  applyRule: "rent" | "contract-end" | "buy";
   url: string;
   requires: { newlywed?: boolean; firstHome?: boolean; birthWithin2y?: boolean; ageMin?: number; ageMax?: number; solo?: boolean; notSoloUnder30?: boolean };
   income: Income;
@@ -43,7 +49,7 @@ export interface Product {
   priceMax?: number;
   priceMaxBoost?: number;
   soloOver30?: { areaMax: number; priceMax: number; limit: number; limitFirstHome: number };
-  under25Solo?: { areaMax: number; depositMax: number };
+  under25Solo?: { areaMax: number; limit: number };
   rate: { min: number; max: number };
   term: string;
   notes: string[];
@@ -281,6 +287,14 @@ interface Ctx {
 const rateText = (r: Product["rate"]) => (r.min === r.max ? `연 ${r.min}%` : `연 ${r.min}~${r.max}%`);
 export { rateText };
 
+const DOCS = docsRaw.products as unknown as Record<string, { url: string; apply: string[]; steps: string[]; docs: DocGuide["groups"] }>;
+
+/** 상품 id 의 서류·신청 방법·절차(기금포털 '이용절차 및 준비서류' 원문). 없으면 undefined */
+export function docsFor(id: string): DocGuide | undefined {
+  const d = DOCS[id];
+  return d ? { url: d.url, apply: d.apply, steps: d.steps, groups: d.docs, extra: docsRaw.extra } : undefined;
+}
+
 function finish(c: Ctx): Result {
   const status = c.out.length ? "out" : c.check.length ? "check" : "fit";
   return {
@@ -293,6 +307,7 @@ function finish(c: Ctx): Result {
     notes: c.notes,
     url: c.p.url,
     verifiedOn: DATA.verifiedOn,
+    docs: docsFor(c.p.id),
   };
 }
 
@@ -440,8 +455,8 @@ function evalProduct(p: Product, w: Who): Result {
       }
       simpleIncome(c, w, incomeCap(p.income, { newlywed: w.newlywed, twoChild: w.twoChild, firstHome: false }));
       const under = w.age < AGE.under25Solo && w.soloHead && p.under25Solo;
-      depositMax(c, w, under ? p.under25Solo!.depositMax : p.depositMax![rk]);
-      addLimit(c, Math.min(man(p.limit![rk]), Math.floor((w.deposit * p.ratioPct!) / 100)));
+      depositMax(c, w, p.depositMax![rk]);
+      addLimit(c, Math.min(man(under ? p.under25Solo!.limit : p.limit![rk]), Math.floor((w.deposit * p.ratioPct!) / 100)));
       addCommon(c, under ? p.under25Solo!.areaMax : p.areaMax);
       break;
     }
@@ -613,5 +628,15 @@ export const housingLoans: Topic = {
   steps,
   evaluate,
   after,
+  qa: answersRaw as unknown as QaConfig,
+  terms: TERMS,
+  // 신청 기한은 조건에 맞아 보이거나 확인이 필요한 대출만 보여 준다(벗어난 대출의 마감일은 쓸모가 없다). 하나도 없으면 전부.
+  schedule: (a) => {
+    const s = scheduleFor(a);
+    if (!s) return s;
+    const live = new Set(evaluate(a).filter((r) => r.status !== "out").map((r) => r.name));
+    if (!live.size) return s;
+    return { ...s, compute: (sa, today) => { const r = s.compute(sa, today); return { ...r, items: r.items.filter((i) => live.has(i.title)) }; } };
+  },
   empty: { text: "조건에 맞아 보이는 대출이 없어요. 주택도시기금 콜센터나 은행에 확인해 보세요.", linkLabel: `${DATA.sourceName} 열기`, url: fundHome },
 };

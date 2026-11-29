@@ -210,16 +210,20 @@ describe("청년전용 버팀목전세", () => {
     expect(status(ans({ deposit: at(p.depositMax!.capital) }), p.id)).toBe("fit");
     expect(status(ans({ deposit: over(p.depositMax!.capital) }), p.id)).toBe("out");
   });
-  it("만 25세 미만 혼자 사는 세대주는 보증금·면적이 더 좁다", () => {
+  it("만 25세 미만 혼자 사는 세대주는 한도·면적이 더 좁다(보증금 상한은 같다)", () => {
     const u = p.under25Solo!;
     const solo = { marital: "single", solo: "yes" } as const;
-    expect(status(ans({ ...solo, age: AGE.under25Solo - 1, deposit: at(u.depositMax) }), p.id)).toBe("fit");
-    expect(status(ans({ ...solo, age: AGE.under25Solo - 1, deposit: over(u.depositMax) }), p.id)).toBe("out");
+    const dep = M(p.depositMax!.capital);
+    // 원문: 임차보증금 3억원 이하(나이와 무관), 호당대출한도 1.5억원(만 25세 미만 단독세대주 1.2억원)
+    expect(p.depositMax!.capital).toBe(300_000_000);
+    expect(p.limit!.capital).toBe(150_000_000);
+    expect(u.limit).toBe(120_000_000);
+    expect(status(ans({ ...solo, age: AGE.under25Solo - 1, deposit: dep }), p.id)).toBe("fit");
+    expect(limitFig(find(ans({ ...solo, age: AGE.under25Solo - 1, deposit: dep }), p.id))).toBe(formatManwon(M(u.limit)));
     expect(find(ans({ ...solo, age: AGE.under25Solo - 1 }), p.id).checks).toContain(`전용 ${u.areaMax}㎡ 이하 집이어야 해요`);
-    // 25세가 되면 일반 기준
-    expect(status(ans({ ...solo, age: AGE.under25Solo, deposit: over(u.depositMax) }), p.id)).toBe("fit");
-    // 25세 미만이어도 혼자 살지 않으면 일반 기준
-    expect(status(ans({ marital: "single", solo: "no", age: AGE.under25Solo - 1, deposit: over(u.depositMax) }), p.id)).toBe("fit");
+    // 25세가 되거나 혼자 살지 않으면 일반 한도
+    expect(limitFig(find(ans({ ...solo, age: AGE.under25Solo, deposit: dep }), p.id))).toBe(formatManwon(M(p.limit!.capital)));
+    expect(limitFig(find(ans({ marital: "single", solo: "no", age: AGE.under25Solo - 1, deposit: dep }), p.id))).toBe(formatManwon(M(p.limit!.capital)));
   });
   it("예상 한도", () => {
     expect(limitFig(find(ans({ deposit: 10000 }), p.id))).toBe(formatManwon(Math.floor((10000 * p.ratioPct!) / 100)));
@@ -488,7 +492,7 @@ describe("JSON 고정값 — 공식 원문 대조 값(바뀌면 이 표도 같�
   });
   it("상품별 소득·보증금·한도·집값", () => {
     pin("newlywed-jeonse", { income: 75_000_000, deposit: 400_000_000, limit: 250_000_000 });
-    pin("youth-jeonse", { income: 50_000_000, deposit: 150_000_000, limit: 150_000_000 });
+    pin("youth-jeonse", { income: 50_000_000, deposit: 300_000_000, limit: 150_000_000 });
     pin("newborn-jeonse", { income: 130_000_000, deposit: 500_000_000, limit: 240_000_000 });
     pin("beotimmok", { income: 50_000_000, deposit: 300_000_000, limit: 120_000_000 });
     pin("youth-wolse", { income: 50_000_000, deposit: 65_000_000, limit: 45_000_000 });

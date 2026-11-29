@@ -25,6 +25,21 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   <div class="gc-log" data-gc-log>
     <noscript><p>이 도구는 자바스크립트가 켜져 있어야 써요.</p></noscript>
   </div>
+  {
+    topic.qa && (
+      <section class="gc-qa" data-gc-qa hidden aria-label="궁금한 점 물어보기">
+        <h3 class="gc-qa-title">궁금한 점을 적어 보세요</h3>
+        <p class="gc-hint">JU포켓이 {topic.qa.sourceName} 원문에서 미리 확인해 둔 답 가운데서 찾아 드려요. 적은 글은 서버로 보내지 않아요.</p>
+        <div class="gc-chips" data-gc-qa-chips />
+        <form class="gc-qa-form" data-gc-qa-form novalidate>
+          <label class="gc-sr" for={`gc-qa-${topic.id}`}>궁금한 점</label>
+          <input id={`gc-qa-${topic.id}`} type="text" autocomplete="off" enterkeyhint="send" maxlength="200" placeholder="예: 신청은 언제까지 해야 해요?" />
+          <button type="submit" class="gc-go">물어보기</button>
+        </form>
+        <div class="gc-qa-log" data-gc-qa-log aria-live="polite" />
+      </section>
+    )
+  }
 </section>
 
 <script src="../scripts/guide-chat.ts"></script>
@@ -362,6 +377,155 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   }
   .gc-fb-row {
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+  /* 용어 칩 · 서류 접이식 · 날짜 입력 · 신청 기한 · 질문 입력 */
+  .gc-terms {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .gc-terms-label {
+    font-size: var(--t-xs);
+    font-weight: 700;
+    color: var(--gc-sub);
+  }
+  .gc-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .gc-chip {
+    position: relative;
+    min-height: 32px;
+    padding: 0 0.8rem;
+    font: inherit;
+    font-size: var(--t-sm);
+    color: var(--text);
+    background: var(--surface-2);
+    border: 0;
+    border-radius: var(--r-pill);
+    cursor: pointer;
+    text-align: left;
+  }
+  .gc-chip::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+  .gc-chip[aria-expanded="true"] {
+    box-shadow: inset 0 0 0 2px var(--brand);
+  }
+  .gc-term-out {
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.55rem 0.7rem;
+    font-size: var(--t-sm);
+    line-height: 1.55;
+    background: var(--brand-wash);
+    border-radius: var(--r-sm);
+  }
+  .gc-term-out[hidden] {
+    display: none;
+  }
+  .gc-docs summary {
+    min-height: 32px;
+    font-size: var(--t-sm);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .gc-docs {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.5rem 0.2rem 0;
+  }
+  .gc-doc-group {
+    font-size: var(--t-sm);
+    font-weight: 700;
+  }
+  .gc-date input[type="date"] {
+    flex: 1 1 9rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 0.7rem;
+    font: inherit;
+    font-size: max(16px, 1rem);
+    color: var(--text);
+    background: var(--gc-bubble);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+  }
+  .gc-sched {
+    border-left-color: var(--brand);
+  }
+  .gc-sched-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .gc-sched-row {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.5rem 0.6rem;
+    background: var(--surface-2);
+    border-radius: var(--r-sm);
+    font-size: var(--t-sm);
+  }
+  .gc-sched-row p {
+    margin: 0;
+  }
+  .gc-sched-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .gc-qa {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    margin: 1rem 0.75rem 0;
+    padding: 0.8rem 0.9rem;
+    background: var(--gc-bubble);
+    border-radius: var(--r-md);
+  }
+  .gc-qa[hidden] {
+    display: none;
+  }
+  .gc-qa-title {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .gc-qa p {
+    margin: 0;
+  }
+  .gc-qa-form {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .gc-qa-form input {
+    flex: 1 1 10rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 0.7rem;
+    font: inherit;
+    font-size: max(16px, 1rem);
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+  }
+  .gc-qa-log {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+  /* 말풍선 안에 든 평가·용어 상자는 들여쓰지 않는다 */
+  .gc-body .gc-fb {
+    margin-left: 0;
+    padding: 0.5rem 0 0;
+    background: none;
   }
   @media (max-width: 30rem) {
     .gc-results,

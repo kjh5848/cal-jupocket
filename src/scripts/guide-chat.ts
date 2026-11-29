@@ -1,25 +1,38 @@
 /**
  * 단계형 안내 화면 — 틀(lib/guide-engine.ts)만 안다. 주제는 lib/guide-topics.ts 에서 data-guide 의 id 로 찾는다.
  *
- * 질문이 말풍선으로 하나씩 나오고, 답은 버튼(선택지)이나 숫자 입력(만원 단위)이다. 앞 답은 "고치기"로 바꾸고,
- * 끝나면 결과 카드(조건에 맞아 보여요 → 확인이 필요해요 → 벗어나요(접힘) 순)가 나온다.
- * 답은 이 브라우저(localStorage)에만 저장하고 서버로 보내지 않는다. 계산은 전부 브라우저 안에서 한다.
- * 집계는 이벤트 이름과 주제 id 만 보낸다(guide_result · guide_helpful · guide_unhelpful). 입력값은 절대 넣지 않는다.
+ * 질문이 말풍선으로 하나씩 나오고, 답은 버튼(선택지)·숫자 입력(만원 단위)·날짜 입력이다. 앞 답은 "고치기"로 바꾸고,
+ * 끝나면 결과 카드(조건에 맞아 보여요 → 확인이 필요해요 → 벗어나요(접힘) 순)가 나온다. 카드에는 "준비할 서류 보기"가 붙는다.
+ * 결과 뒤에는 "신청 기한을 날짜로 볼까요?"(주제가 schedule 을 내면)와 용어 칩, 평가가 이어진다.
+ * 화면 아래의 입력창은 글로 적은 질문에 주제가 미리 확인해 둔 답(qa)으로 답한다 — 찾으면 답과 원문 링크, 못 찾으면 안내만.
+ *
+ * 답·날짜·질문 글은 이 브라우저 안에서만 쓴다(localStorage 에는 앞 질문의 답만). 서버로 보내지 않는다. 계산은 전부 브라우저 안이다.
+ * 집계는 이벤트 이름과 주제 id(k)만 보낸다: guide_result · guide_schedule · guide_answer · guide_miss · guide_helpful · guide_unhelpful ·
+ * guide_unhelpful_why(k = 주제 id + 이유 id). 입력값은 절대 넣지 않는다. 답변 id 는 분석 도구(GA4)에만 간다.
  */
 import { guideTopics } from "../lib/guide-topics";
+import { toDay } from "../lib/date-calc";
 import {
   STATUS_LABEL,
+  UNHELPFUL_WHY,
   answerLabel,
   formatManwon,
   isComplete,
+  matchBank,
   normalizeAnswer,
   pruneAnswers,
   sanitizeAnswers,
   sortResults,
   stepText,
+  suggestBank,
+  termsIn,
   visibleSteps,
   type Answers,
+  type BankEntry,
+  type DocGuide,
   type Result,
+  type Schedule,
+  type ScheduleResult,
   type Section,
   type Step,
   type Topic,
@@ -34,17 +47,19 @@ const isSelf = (() => {
   }
 })();
 
-/** 횟수만 센다 — 이벤트 이름과 주제 id(k)만 보내고, 답은 어디에도 싣지 않는다. 운영자 본인·개발용 주소는 세지 않는다 */
-function track(name: "guide_result" | "guide_helpful" | "guide_unhelpful", topicId: string): void {
+type EventName = "guide_result" | "guide_schedule" | "guide_answer" | "guide_miss" | "guide_helpful" | "guide_unhelpful" | "guide_unhelpful_why";
+
+/** 횟수만 센다 — 이벤트 이름과 주제 id(k)만 보내고, 답·날짜·질문 글은 어디에도 싣지 않는다. 운영자 본인·개발용 주소는 세지 않는다 */
+function track(name: EventName, k: string, extra: Record<string, string> = {}): void {
   try {
     const g = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
-    if (typeof g === "function") g("event", name, { id: topicId });
+    if (typeof g === "function") g("event", name, { id: k, ...extra });
   } catch {
     /* 분석 도구가 없어도 화면은 그대로 */
   }
   if (isSelf || !/^(www\.)?jupocket\.com$/.test(location.hostname)) return;
   try {
-    navigator.sendBeacon(`${PUSH_API}/api/ev`, JSON.stringify({ n: name, k: topicId.slice(0, 40), page: location.pathname }));
+    navigator.sendBeacon(`${PUSH_API}/api/ev`, JSON.stringify({ n: name, k: k.slice(0, 40), page: location.pathname }));
   } catch {
     /* 집계는 실패해도 화면에 영향이 없다 */
   }
@@ -59,6 +74,23 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
 
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+/** 오늘의 일련번호(브라우저의 날짜) */
+function todayDay(): number {
+  const d = new Date();
+  const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return toDay(s) ?? 0;
+}
+
+function link(text: string, href: string): HTMLAnchorElement {
+  const a = h("a", undefined, text);
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+
+type Flow = "main" | "sched";
+
 function mount(root: HTMLElement): void {
   const topic: Topic | undefined = guideTopics[root.dataset.guide ?? ""];
   const logQ = root.querySelector<HTMLElement>("[data-gc-log]");
@@ -66,19 +98,23 @@ function mount(root: HTMLElement): void {
   if (!topic || !logQ || !resetQ) return;
   const log: HTMLElement = logQ;
   const resetBtn: HTMLButtonElement = resetQ;
+  const T: Topic = topic;
 
-  const KEY = `jp-guide-${topic.id}`;
+  const KEY = `jp-guide-${T.id}`;
   let answers: Answers = {};
-  let editing: string | null = null;
+  let editing: { flow: Flow; id: string } | null = null;
   let resultSent = false;
-  let feedbackDone = false;
   let resume: Answers | null = null;
+  /** 결과 평가: ask(처음) → why("원하는 답이 없었어요"를 누름) → done. render 가 다시 그려도 이어지게 여기 둔다 */
+  const resultFb: { v: "ask" | "why" | "done" } = { v: "ask" };
+  /** 날짜 흐름: idle(묻기 전) · open(진행 중) · declined(괜찮아요) */
+  let sched: { stage: "idle" | "open" | "declined"; answers: Answers; sent: boolean } = { stage: "idle", answers: {}, sent: false };
 
-  // ----- 저장(저장이 안 돼도 동작한다) -----
+  // ----- 저장(저장이 안 돼도 동작한다) — 앞 질문의 답만. 날짜·질문 글은 저장하지 않는다 -----
   const load = (): Answers => {
     try {
       const raw = localStorage.getItem(KEY);
-      return raw ? sanitizeAnswers(topic, (JSON.parse(raw) as { a?: unknown }).a) : {};
+      return raw ? sanitizeAnswers(T, (JSON.parse(raw) as { a?: unknown }).a) : {};
     } catch {
       return {};
     }
@@ -100,16 +136,17 @@ function mount(root: HTMLElement): void {
   };
 
   // ----- 말풍선 -----
-  const bot = (...children: (Node | string)[]): HTMLElement => {
+  const botIn = (host: HTMLElement, ...children: (Node | string)[]): HTMLElement => {
     const row = h("div", "gc-bot");
     row.append(h("span", "gc-ava", "JU"));
     const body = h("div", "gc-body");
     body.append(...children);
     row.append(body);
-    log.append(row);
+    host.append(row);
     return body;
   };
-  const user = (text: string, onEdit?: () => void): void => {
+  const bot = (...children: (Node | string)[]) => botIn(log, ...children);
+  const userIn = (host: HTMLElement, text: string, onEdit?: () => void): void => {
     const row = h("div", "gc-user");
     row.append(h("span", "gc-user-text", text));
     if (onEdit) {
@@ -119,11 +156,51 @@ function mount(root: HTMLElement): void {
       b.addEventListener("click", onEdit);
       row.append(b);
     }
-    log.append(row);
+    host.append(row);
   };
 
-  // ----- 질문 -----
-  function choiceControls(step: Step): HTMLElement {
+  // ----- 용어 칩 — 글 속 용어를 눌러서 뜻을 본다 -----
+  function termBox(text: string): HTMLElement | null {
+    const found = termsIn(T.terms ?? [], text);
+    if (!found.length) return null;
+    const box = h("div", "gc-terms");
+    box.append(h("p", "gc-terms-label", "용어 뜻 보기"));
+    const row = h("div", "gc-chips");
+    const out = h("div", "gc-term-out");
+    out.setAttribute("aria-live", "polite");
+    out.hidden = true;
+    let openId = "";
+    const btns: HTMLButtonElement[] = [];
+    for (const t of found) {
+      const b = h("button", "gc-chip", t.term);
+      b.type = "button";
+      b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", () => {
+        const same = openId === t.id;
+        openId = same ? "" : t.id;
+        for (const x of btns) x.setAttribute("aria-expanded", "false");
+        out.replaceChildren();
+        out.hidden = same;
+        if (same) return;
+        b.setAttribute("aria-expanded", "true");
+        out.append(h("p", undefined, t.d));
+        const foot = h("p", "gc-hint");
+        if (t.source) {
+          foot.append("기금포털 원문에 있는 뜻을 쉽게 옮겼어요. ", link("원문 보기", t.source));
+        } else {
+          foot.textContent = "원문에 정의가 없는 말이라 JU포켓이 일반적인 뜻만 적었어요.";
+        }
+        out.append(foot);
+      });
+      btns.push(b);
+      row.append(b);
+    }
+    box.append(row, out);
+    return box;
+  }
+
+  // ----- 입력 -----
+  function choiceControls(step: Step, store: Answers, onSubmit: (s: Step, v: string | number) => void): HTMLElement {
     const opts = h("div", "gc-opts");
     opts.setAttribute("role", "group");
     for (const o of step.options ?? []) {
@@ -131,18 +208,18 @@ function mount(root: HTMLElement): void {
       b.type = "button";
       b.append(h("b", undefined, o.label));
       if (o.hint) b.append(h("small", undefined, o.hint));
-      if (answers[step.id] === o.value) b.setAttribute("aria-pressed", "true");
-      b.addEventListener("click", () => submit(step, o.value));
+      if (store[step.id] === o.value) b.setAttribute("aria-pressed", "true");
+      b.addEventListener("click", () => onSubmit(step, o.value));
       opts.append(b);
     }
     return opts;
   }
 
-  function numberControls(step: Step): HTMLElement {
+  function numberControls(step: Step, store: Answers, onSubmit: (s: Step, v: string | number) => void): HTMLElement {
     const form = h("form", "gc-num");
     form.noValidate = true;
-    const id = `gc-${topic!.id}-${step.id}`;
-    const label = h("label", "gc-sr", stepText(step, answers));
+    const id = `gc-${T.id}-${step.id}`;
+    const label = h("label", "gc-sr", stepText(step, store));
     label.htmlFor = id;
     const input = h("input");
     input.id = id;
@@ -150,7 +227,7 @@ function mount(root: HTMLElement): void {
     input.inputMode = "numeric";
     input.autocomplete = "off";
     input.enterKeyHint = "done";
-    const cur = answers[step.id];
+    const cur = store[step.id];
     if (typeof cur === "number") input.value = cur.toLocaleString("ko-KR");
     const unit = h("span", "gc-unit", step.unit ?? "");
     const preview = h("p", "gc-preview");
@@ -183,7 +260,7 @@ function mount(root: HTMLElement): void {
         input.focus();
         return;
       }
-      submit(step, v);
+      onSubmit(step, v);
     });
     showPreview();
     const row = h("div", "gc-num-row");
@@ -192,11 +269,58 @@ function mount(root: HTMLElement): void {
     return form;
   }
 
-  function question(step: Step, active: boolean): void {
-    const kids: (Node | string)[] = [h("p", "gc-q", stepText(step, answers))];
+  /** 날짜 입력 — 달력으로 고른다. 확인하면 'YYYY-MM-DD' 로 낸다(브라우저에만 둔다) */
+  function dateControls(step: Step, store: Answers, onSubmit: (s: Step, v: string | number) => void): HTMLElement {
+    const form = h("form", "gc-num gc-date");
+    form.noValidate = true;
+    const id = `gc-${T.id}-${step.id}`;
+    const label = h("label", "gc-sr", stepText(step, store));
+    label.htmlFor = id;
+    const input = h("input");
+    input.id = id;
+    input.type = "date";
+    input.min = "2000-01-01";
+    input.max = "2099-12-31";
+    const cur = store[step.id];
+    if (typeof cur === "string") input.value = cur;
+    const go = h("button", "gc-go", "확인");
+    go.type = "submit";
+    const err = h("p", "gc-err");
+    err.setAttribute("role", "alert");
+    err.hidden = true;
+    input.addEventListener("input", () => {
+      err.hidden = true;
+      input.removeAttribute("aria-invalid");
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = normalizeAnswer(step, input.value);
+      if (v === null) {
+        err.textContent = "날짜를 골라 주세요.";
+        err.hidden = false;
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+        return;
+      }
+      onSubmit(step, v);
+    });
+    const row = h("div", "gc-num-row");
+    row.append(input, go);
+    form.append(label, row, err);
+    return form;
+  }
+
+  // ----- 질문(두 흐름 공통) -----
+  function question(step: Step, active: boolean, store: Answers, flow: Flow, onSubmit: (s: Step, v: string | number) => void): void {
+    const text = stepText(step, store);
+    const kids: (Node | string)[] = [h("p", "gc-q", text)];
     if (step.hint) kids.push(h("p", "gc-hint", step.hint));
-    if (active) kids.push(step.kind === "choice" ? choiceControls(step) : numberControls(step));
-    if (active && editing === step.id) {
+    if (active) kids.push(step.kind === "choice" ? choiceControls(step, store, onSubmit) : step.kind === "date" ? dateControls(step, store, onSubmit) : numberControls(step, store, onSubmit));
+    if (active) {
+      const tb = termBox(`${text} ${step.hint ?? ""} ${(step.options ?? []).map((o) => `${o.label} ${o.hint ?? ""}`).join(" ")}`);
+      if (tb) kids.push(tb);
+    }
+    if (active && editing && editing.flow === flow && editing.id === step.id) {
       const cancel = h("button", "gc-cancel", "고치지 않고 돌아가기");
       cancel.type = "button";
       cancel.addEventListener("click", () => {
@@ -209,20 +333,67 @@ function mount(root: HTMLElement): void {
     if (active) body.dataset.active = "1";
   }
 
-  function submit(step: Step, value: string | number): void {
+  /** 한 흐름의 질문들을 그린다. 끝까지 답했으면 true */
+  function flowSteps(steps: Step[], store: Answers, flow: Flow, onSubmit: (s: Step, v: string | number) => void): boolean {
+    for (const step of visibleSteps({ steps }, store)) {
+      const v = store[step.id];
+      const isEditing = editing !== null && editing.flow === flow && editing.id === step.id;
+      if (v !== undefined && !isEditing) {
+        question(step, false, store, flow, onSubmit);
+        userIn(log, answerLabel(step, v), () => {
+          editing = { flow, id: step.id };
+          render(true);
+        });
+        continue;
+      }
+      question(step, true, store, flow, onSubmit);
+      if (v === undefined) return false;
+      // 고치는 중이면 뒤 질문은 그대로 보여 준다
+    }
+    return true;
+  }
+
+  function submitMain(step: Step, value: string | number): void {
+    const changed = answers[step.id] !== value;
     answers[step.id] = value;
-    answers = pruneAnswers(topic!, answers);
+    answers = pruneAnswers(T, answers);
     editing = null;
+    if (changed) sched = { stage: "idle", answers: {}, sent: false };
     save();
-    const done = isComplete(topic!, answers);
+    const done = isComplete(T, answers);
     render(true);
     if (done && !resultSent) {
       resultSent = true;
-      track("guide_result", topic!.id);
+      track("guide_result", T.id);
     }
   }
 
   // ----- 결과 -----
+  function docsBox(d: DocGuide): HTMLElement {
+    const el = h("details", "gc-docs");
+    el.append(h("summary", undefined, "준비할 서류 보기"));
+    el.append(h("p", "gc-card-sub", "신청 방법"));
+    const ap = h("ul", "gc-list");
+    for (const t of d.apply) ap.append(h("li", undefined, t));
+    el.append(ap);
+    el.append(h("p", "gc-card-sub", "이용 절차"));
+    const ol = h("ol", "gc-list");
+    for (const t of d.steps) ol.append(h("li", undefined, t));
+    el.append(ol);
+    el.append(h("p", "gc-card-sub", "준비 서류"));
+    for (const g of d.groups) {
+      el.append(h("p", "gc-doc-group", g.group));
+      const ul = h("ul", "gc-list");
+      for (const t of g.items) ul.append(h("li", undefined, t));
+      el.append(ul);
+    }
+    for (const t of d.extra) el.append(h("p", "gc-hint", t));
+    const foot = h("p", "gc-card-foot");
+    foot.append(link("기금포털 이용절차 및 준비서류 원문", d.url));
+    el.append(foot);
+    return el;
+  }
+
   function card(r: Result): HTMLElement {
     const el = h("article", `gc-card gc-${r.status}`);
     const head = h("div", "gc-card-head");
@@ -249,6 +420,7 @@ function mount(root: HTMLElement): void {
       for (const t of r.checks) ul.append(h("li", undefined, t));
       el.append(ul);
     }
+    if (r.docs) el.append(docsBox(r.docs));
     if (r.notes.length) {
       const d = h("details", "gc-notes");
       d.append(h("summary", undefined, "참고"));
@@ -257,12 +429,10 @@ function mount(root: HTMLElement): void {
       d.append(ul);
       el.append(d);
     }
+    const tb = termBox([r.name, ...r.reasons, ...r.checks, ...r.notes, ...r.figures.map((f) => f.label)].join(" "));
+    if (tb) el.append(tb);
     const foot = h("p", "gc-card-foot");
-    const a = h("a", undefined, `${topic!.sourceName} 공식 안내 보기`);
-    a.href = r.url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    foot.append(a, h("span", undefined, ` · 확인일 ${r.verifiedOn}`));
+    foot.append(link(`${T.sourceName} 공식 안내 보기`, r.url), h("span", undefined, ` · 확인일 ${r.verifiedOn}`));
     el.append(foot);
     return el;
   }
@@ -274,15 +444,8 @@ function mount(root: HTMLElement): void {
     const ul = h("ul", "gc-list");
     for (const it of s.items) {
       const li = h("li");
-      if (it.url) {
-        const a = h("a", undefined, it.text);
-        a.href = it.url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        li.append(a);
-      } else {
-        li.append(it.text);
-      }
+      if (it.url) li.append(link(it.text, it.url));
+      else li.append(it.text);
       if (it.sub) li.append(h("span", "gc-sub", ` · ${it.sub}`));
       ul.append(li);
     }
@@ -290,33 +453,146 @@ function mount(root: HTMLElement): void {
     return box;
   }
 
-  function feedback(): HTMLElement {
+  /**
+   * 평가 — "도움이 됐어요" / "원하는 답이 없었어요". 뒤엣것을 누르면 이유를 버튼으로 받는다(글은 받지 않는다).
+   * 결과(origin r)와 미리 준비한 답(origin a)에 같은 모양으로 붙는다. 서버에는 이벤트 이름과 주제 id(+이유 id)만 간다.
+   */
+  function feedbackWidget(origin: "r" | "a", state: { v: "ask" | "why" | "done" }, onChange?: () => void): HTMLElement {
     const box = h("div", "gc-fb");
-    if (feedbackDone) {
-      box.append(h("p", "gc-hint", "의견 고마워요. 답은 서버로 보내지 않아요."));
-      return box;
-    }
-    box.append(h("p", "gc-q", "이 결과가 도움이 됐나요?"));
-    const row = h("div", "gc-opts gc-fb-row");
-    for (const [label, name] of [
-      ["도움이 됐어요", "guide_helpful"],
-      ["원하는 답이 없었어요", "guide_unhelpful"],
-    ] as const) {
-      const b = h("button", undefined, label);
-      b.type = "button";
-      b.addEventListener("click", () => {
-        feedbackDone = true;
-        track(name, topic!.id);
-        box.replaceWith(feedback());
-      });
-      row.append(b);
-    }
-    box.append(row);
+    const k = origin === "a" ? `${T.id}.a` : T.id;
+    const prefix = origin === "a" ? "a-" : "";
+    const paint = () => {
+      box.replaceChildren();
+      if (state.v === "done") {
+        box.append(h("p", "gc-hint", "의견 고마워요. 글은 받지 않고, 서버로 보내지도 않아요."));
+        return;
+      }
+      if (state.v === "why") {
+        box.append(h("p", "gc-q", "어떤 점이 아쉬웠나요?"));
+        const row = h("div", "gc-opts gc-fb-row");
+        for (const w of UNHELPFUL_WHY) {
+          const b = h("button", undefined, w.label);
+          b.type = "button";
+          b.addEventListener("click", () => {
+            state.v = "done";
+            track("guide_unhelpful_why", `${T.id}.${prefix}${w.id}`);
+            paint();
+            onChange?.();
+          });
+          row.append(b);
+        }
+        box.append(row);
+        return;
+      }
+      box.append(h("p", "gc-q", origin === "a" ? "이 답이 도움이 됐나요?" : "이 결과가 도움이 됐나요?"));
+      const row = h("div", "gc-opts gc-fb-row");
+      for (const [label, name] of [
+        ["도움이 됐어요", "guide_helpful"],
+        ["원하는 답이 없었어요", "guide_unhelpful"],
+      ] as const) {
+        const b = h("button", undefined, label);
+        b.type = "button";
+        b.addEventListener("click", () => {
+          track(name, k);
+          state.v = name === "guide_helpful" ? "done" : "why";
+          paint();
+          onChange?.();
+        });
+        row.append(b);
+      }
+      box.append(row);
+    };
+    paint();
     return box;
   }
 
+  // ----- 날짜 흐름 -----
+  function scheduleCard(def: Schedule, res: ScheduleResult): HTMLElement {
+    void def;
+    const el = h("article", "gc-card gc-sched");
+    const head = h("div", "gc-card-head");
+    head.append(h("span", "gc-badge", "신청 기한"), h("h3", "gc-card-name", "날짜로 계산한 신청 기한"));
+    el.append(head);
+    const ul = h("ul", "gc-sched-list");
+    for (const it of res.items) {
+      const li = h("li", "gc-sched-row");
+      li.append(link(it.title, it.url));
+      if (it.dateText) {
+        const when = h("p", "gc-sched-when");
+        when.append(h("b", undefined, it.dateText));
+        if (it.dday) when.append(h("span", "gc-badge", it.dday));
+        li.append(when);
+      }
+      for (const t of it.lines) li.append(h("p", "gc-hint", t));
+      ul.append(li);
+    }
+    el.append(ul);
+    if (res.notes.length) {
+      const n = h("ul", "gc-list");
+      for (const t of res.notes) n.append(h("li", undefined, t));
+      el.append(n);
+    }
+    const tb = termBox(res.notes.join(" "));
+    if (tb) el.append(tb);
+    el.append(h("p", "gc-card-foot", `기금포털 상품 안내의 '신청시기' 원문 기준 · 확인일 ${T.verifiedOn}. 날짜는 이 브라우저 안에서만 계산해요.`));
+    return el;
+  }
+
+  function scheduleSection(): void {
+    const def = T.schedule?.(answers) ?? null;
+    if (!def) return;
+    if (sched.stage === "idle") {
+      const opts = h("div", "gc-opts");
+      const yes = h("button");
+      yes.type = "button";
+      yes.append(h("b", undefined, def.yes));
+      yes.addEventListener("click", () => {
+        sched.stage = "open";
+        render(true);
+      });
+      const no = h("button");
+      no.type = "button";
+      no.append(h("b", undefined, def.no));
+      no.addEventListener("click", () => {
+        sched.stage = "declined";
+        render(false);
+      });
+      opts.append(yes, no);
+      bot(h("p", "gc-q", def.prompt), h("p", "gc-hint", "잔금일 같은 날짜를 넣으면 마감일을 날짜와 요일, 남은 날로 보여 줘요. 넣은 날짜는 서버로 보내지 않아요."), opts);
+      return;
+    }
+    if (sched.stage === "declined") {
+      const b = h("button", "gc-cancel", "신청 기한을 날짜로 보기");
+      b.type = "button";
+      b.addEventListener("click", () => {
+        sched.stage = "open";
+        render(true);
+      });
+      log.append(b);
+      return;
+    }
+    const finished = flowSteps(def.steps, sched.answers, "sched", (step, value) => {
+      sched.answers[step.id] = value;
+      sched.answers = pruneAnswers({ steps: def.steps }, sched.answers);
+      editing = null;
+      const done = isComplete({ steps: def.steps }, sched.answers);
+      render(true);
+      if (done && !sched.sent) {
+        sched.sent = true;
+        track("guide_schedule", T.id);
+      }
+    });
+    if (finished && editing === null) {
+      const res = def.compute(sched.answers, todayDay());
+      const body = bot(h("p", "gc-q", "신청 기한을 날짜로 계산했어요."));
+      body.dataset.result = "1";
+      body.tabIndex = -1;
+      log.append(scheduleCard(def, res));
+    }
+  }
+
   function results(): void {
-    const all = sortResults(topic!.evaluate(answers));
+    const all = sortResults(T.evaluate(answers));
     const fit = all.filter((r) => r.status === "fit");
     const check = all.filter((r) => r.status === "check");
     const out = all.filter((r) => r.status === "out");
@@ -326,12 +602,8 @@ function mount(root: HTMLElement): void {
       h("p", "gc-hint", `확인이 필요한 것 ${check.length}개, 조건을 벗어나는 것 ${out.length}개예요.`),
     ];
     if (!fit.length) {
-      const p = h("p", "gc-hint", topic!.empty.text + " ");
-      const a = h("a", undefined, topic!.empty.linkLabel);
-      a.href = topic!.empty.url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      p.append(a);
+      const p = h("p", "gc-hint", T.empty.text + " ");
+      p.append(link(T.empty.linkLabel, T.empty.url));
       head.push(p);
     }
     const body = bot(...head);
@@ -347,8 +619,9 @@ function mount(root: HTMLElement): void {
       wrap.append(d);
     }
     log.append(wrap);
-    log.append(feedback());
-    for (const s of topic!.after?.(answers) ?? []) log.append(sectionBox(s));
+    log.append(feedbackWidget("r", resultFb));
+    for (const s of T.after?.(answers) ?? []) log.append(sectionBox(s));
+    scheduleSection();
   }
 
   // ----- 그리기 -----
@@ -381,28 +654,11 @@ function mount(root: HTMLElement): void {
       return;
     }
 
-    let finished = true;
-    for (const step of visibleSteps(topic!, answers)) {
-      const v = answers[step.id];
-      if (v !== undefined && editing !== step.id) {
-        question(step, false);
-        user(answerLabel(step, v), () => {
-          editing = step.id;
-          render(true);
-        });
-        continue;
-      }
-      question(step, true);
-      if (v === undefined) {
-        finished = false;
-        break;
-      }
-      // 고치는 중이면 뒤 질문은 그대로 보여 준다
-    }
-    if (finished && editing === null) results();
+    const finished = flowSteps(T.steps, answers, "main", submitMain);
+    if (finished && (editing === null || editing.flow === "sched")) results();
 
     if (userMove) {
-      const target = log.querySelector<HTMLElement>("[data-result], [data-active]");
+      const target = log.querySelector<HTMLElement>("[data-active]") ?? Array.from(log.querySelectorAll<HTMLElement>("[data-result]")).pop() ?? null;
       const first = target?.querySelector<HTMLElement>("input, button") ?? target;
       first?.focus({ preventScroll: true });
       (target ?? log.lastElementChild)?.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
@@ -414,10 +670,105 @@ function mount(root: HTMLElement): void {
     editing = null;
     resume = null;
     resultSent = false;
-    feedbackDone = false;
+    resultFb.v = "ask";
+    sched = { stage: "idle", answers: {}, sent: false };
     clearSaved();
     render(true);
   });
+
+  // ----- 글로 적은 질문 — 미리 확인해 둔 답(qa) -----
+  const qa = T.qa;
+  const qaBox = root.querySelector<HTMLElement>("[data-gc-qa]");
+  if (qa && qaBox) {
+    const qaLog = qaBox.querySelector<HTMLElement>("[data-gc-qa-log]")!;
+    const form = qaBox.querySelector<HTMLFormElement>("[data-gc-qa-form]")!;
+    const input = form.querySelector<HTMLInputElement>("input")!;
+    const chipHost = qaBox.querySelector<HTMLElement>("[data-gc-qa-chips]")!;
+    const byId = new Map(qa.answers.map((a) => [a.id, a]));
+    qaBox.hidden = false;
+
+    const trim = () => {
+      // 오래된 대화는 접어 둔다(최근 4번만 보인다)
+      while (qaLog.children.length > 4 * 2) qaLog.firstElementChild?.remove();
+    };
+
+    function showAnswer(e: BankEntry): void {
+      userIn(qaLog, e.q);
+      const kids: (Node | string)[] = [h("p", undefined, e.a)];
+      const tb = termBox(`${e.q} ${e.a}`);
+      if (tb) kids.push(tb);
+      const src = h("p", "gc-card-foot");
+      src.append(link(`${qa!.sourceName} 원문 보기`, e.source), h("span", undefined, ` · 확인일 ${qa!.verifiedOn}`));
+      kids.push(src);
+      kids.push(h("p", "gc-hint", `미리 준비해 둔 답이에요. ${qa!.sourceName} 원문에서 JU포켓이 확인한 자료(확인일 ${qa!.verifiedOn})로 썼어요. 내 상황에 그대로 맞는다는 뜻은 아니에요.`));
+      const body = botIn(qaLog, ...kids);
+      body.append(feedbackWidget("a", { v: "ask" }));
+      trim();
+      track("guide_answer", T.id, { answer: e.id });
+      body.tabIndex = -1;
+      body.focus({ preventScroll: true });
+      body.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+    }
+
+    function showMiss(text: string): void {
+      userIn(qaLog, text);
+      const kids: (Node | string)[] = [h("p", "gc-q", "이 질문은 JU포켓이 확인한 자료에 아직 없어요.")];
+      const sug = suggestBank(text, qa!.answers, 3, 0.25, qa!.tags);
+      if (sug.length) {
+        kids.push(h("p", "gc-hint", "혹시 이런 질문인가요? 눌러 보세요."));
+        const opts = h("div", "gc-opts");
+        for (const s of sug) {
+          const b = h("button");
+          b.type = "button";
+          b.append(h("b", undefined, s.entry.q));
+          b.addEventListener("click", () => showAnswer(s.entry));
+          opts.append(b);
+        }
+        kids.push(opts);
+      }
+      const p = h("p", "gc-hint");
+      p.append(`${qa!.sourceName}의 `, link("자주하는 질문", qa!.faqUrl), "에서 찾아보거나, 아래 상담처에 물어보세요.");
+      kids.push(p);
+      const ul = h("ul", "gc-list");
+      for (const c of qa!.contacts) {
+        const li = h("li");
+        li.append(`${c.label} `);
+        const a = h("a", undefined, c.tel);
+        a.href = `tel:${c.tel.replace(/-/g, "")}`;
+        li.append(a, h("span", "gc-sub", ` · ${c.note}`));
+        ul.append(li);
+      }
+      kids.push(ul);
+      const body = botIn(qaLog, ...kids);
+      trim();
+      track("guide_miss", T.id);
+      body.tabIndex = -1;
+      body.focus({ preventScroll: true });
+      body.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+    }
+
+    for (const id of qa.chips) {
+      const e = byId.get(id);
+      if (!e) continue;
+      const b = h("button", "gc-chip", e.q.replace(/\?$/, ""));
+      b.type = "button";
+      b.addEventListener("click", () => showAnswer(e));
+      chipHost.append(b);
+    }
+
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const text = input.value.trim();
+      if (text.length < 2) {
+        input.focus();
+        return;
+      }
+      const m = matchBank(text, qa.answers, qa.tags);
+      input.value = "";
+      if (m) showAnswer({ ...m.entry, q: text });
+      else showMiss(text);
+    });
+  }
 
   const saved = load();
   if (Object.keys(saved).length) resume = saved;

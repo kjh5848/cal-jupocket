@@ -123,7 +123,7 @@ const labelsJson = JSON.stringify(labels).replace(/</g, "\\u003c");
         <details>
           <summary>날짜별로 보기</summary>
           <div class="adm-fold">
-            <table id="adm-days" aria-label="날짜별 연 사람, 쓴 사람, 글 질문"></table>
+            <table id="adm-days" aria-label="날짜별 연 사람, 쓴 사람, 글 질문, 대출 찾기 이벤트"></table>
             <div><button type="button" id="adm-days-more" hidden>더 보기</button></div>
           </div>
         </details>
@@ -344,8 +344,30 @@ const labelsJson = JSON.stringify(labels).replace(/</g, "\\u003c");
         hug_chat_error: "AI 답 받기 실패",
         hug_chat_reset: "새 대화",
       };
+      // 전월세 대출 찾기(/tools/housing-loan-finder/) — 이벤트 이름이 guide_ 로 시작한다. 전세 도우미(hug_) 집계와는 따로 센다
+      const GUIDE_EVENTS: Record<string, string> = {
+        guide_result: "질문에 끝까지 답해 결과를 봄",
+        guide_schedule: "신청 기한을 날짜로 계산함",
+        guide_answer: "미리 준비한 답으로 답함",
+        guide_miss: "자료에 없어 못 답한 질문",
+        guide_helpful: "도움이 됐어요",
+        guide_unhelpful: "원하는 답이 없었어요",
+      };
+      const GUIDE_WHY_TEXT: Record<string, string> = {
+        "no-case": "내 상황이 질문에 없어요",
+        unclear: "결과가 이해가 안 돼요",
+        amount: "금액이 궁금했어요",
+        "other-loan": "다른 대출이 궁금했어요",
+      };
+      const GUIDE_WHY: Record<string, string> = {};
+      for (const [id, text] of Object.entries(GUIDE_WHY_TEXT)) {
+        GUIDE_WHY[`housing-loans.${id}`] = `결과 — ${text}`;
+        GUIDE_WHY[`housing-loans.a-${id}`] = `준비한 답 — ${text}`;
+      }
+      const isGuide = (name: string) => name.startsWith("guide_");
       /** 이 화면이 어딘가에서 쓰거나, 일부러 안 쓰는(hug_chat_answer — 구역 2가 대신한다) 이벤트 */
       const KNOWN = new Set([
+        ...Object.keys(GUIDE_EVENTS), "guide_unhelpful_why",
         "hug_open", "hug_chat_stage", "hug_guide", "hug_plan_done", "hug_chat_calc", "hug_chat_answer",
         "hug_quiz_unknown", "hug_quiz_done", "hug_refusal", "hug_resume",
         "hug_feedback", "hug_feedback_why", "hug_share", "hug_plan_edit", "hug_input_error", "hug_chat_limit", ...Object.keys(SINGLE),
@@ -746,6 +768,9 @@ const labelsJson = JSON.stringify(labels).replace(/</g, "\\u003c");
         group("들어온 길", keys.hug_open, doors);
         const singles = Object.entries(SINGLE).map(([k, name]) => ({ name, n: ev(k) })).filter((i) => i.n > 0);
         if (singles.length) etc.append(el("h4", "그 밖의 횟수"), rows(singles));
+        const guides = Object.entries(GUIDE_EVENTS).map(([k, name]) => ({ name, n: ev(k) })).filter((i) => i.n > 0);
+        if (guides.length) etc.append(el("h4", "전월세 대출 찾기"), rows(guides));
+        group("전월세 대출 찾기 — 아쉬웠던 이유", keys.guide_unhelpful_why, GUIDE_WHY);
         // 이름표에 없는 이벤트는 제목으로 쓰지 않고 횟수만 합친다
         const names = new Set([...Object.keys(keys), ...s.days.flatMap((d) => Object.keys(d.events ?? {}))]);
         let nameless = 0;
@@ -769,7 +794,7 @@ const labelsJson = JSON.stringify(labels).replace(/</g, "\\u003c");
         const cell = (n: number) => el("td", num(n), n ? undefined : "adm-zero");
         const paint = (count: number) => {
           const head = el("tr");
-          for (const t of ["날짜", "연 사람", "쓴 사람", "글 질문"]) {
+          for (const t of ["날짜", "연 사람", "쓴 사람", "글 질문", "대출 찾기"]) {
             const th = el("th", t);
             th.setAttribute("scope", "col");
             head.append(th);
@@ -781,7 +806,8 @@ const labelsJson = JSON.stringify(labels).replace(/</g, "\\u003c");
             const tr = el("tr");
             const th = el("th", `${md(d)} ${week(d)}`);
             th.setAttribute("scope", "row");
-            tr.append(th, cell(by.get(d)?.users ?? 0), cell(by.get(d)?.active ?? 0), cell(qByDay.get(d) ?? 0));
+            const guideN = Object.entries(by.get(d)?.events ?? {}).reduce((t, [name, n]) => (isGuide(name) ? t + n : t), 0);
+            tr.append(th, cell(by.get(d)?.users ?? 0), cell(by.get(d)?.active ?? 0), cell(qByDay.get(d) ?? 0), cell(guideN));
             body.append(tr);
           }
           table.replaceChildren(thead, body);
@@ -810,8 +836,9 @@ const labelsJson = JSON.stringify(labels).replace(/</g, "\\u003c");
           return;
         }
 
-        const pressed = Object.entries(s.keys).some(([name, m]) => name !== "hug_open" && total(m) > 0);
-        const fired = s.days.some((d) => Object.entries(d.events ?? {}).some(([name, n]) => name !== "hug_open" && n > 0));
+        // 전월세 대출 찾기(guide_) 이벤트는 전세 도우미의 '눌렀나'를 따지는 데서 뺀다
+        const pressed = Object.entries(s.keys).some(([name, m]) => name !== "hug_open" && !isGuide(name) && total(m) > 0);
+        const fired = s.days.some((d) => Object.entries(d.events ?? {}).some(([name, n]) => name !== "hug_open" && !isGuide(name) && n > 0));
         const hasButtons = pressed || fired;
 
         drawPeople(s, qs, since);

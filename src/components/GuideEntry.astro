@@ -1,0 +1,83 @@
+---
+/**
+ * 글 페이지 안의 단계형 안내 도구 입구(주제 id 를 받는 범용 상자, 2026-11-29).
+ * 전세 도우미의 HugChatEntry 와 같은 모양이다. 도구 화면은 전체 페이지에서 쓰고, 여기서는 들어가는 길만 둔다.
+ * 문구는 data/guide-entries.ts 에서 주제 id 로 찾는다.
+ */
+import { GUIDE_ENTRIES } from "../data/guide-entries";
+
+interface Props {
+  topicId: string;
+}
+const { topicId } = Astro.props;
+const e = GUIDE_ENTRIES[topicId];
+if (!e) throw new Error(`GuideEntry: 모르는 주제 ${topicId}`);
+const hid = `ge-h-${topicId}`;
+---
+
+<section class="ge" aria-labelledby={hid}>
+  <p class="ge-h" id={hid}>{e.title} <span class="ge-by">{e.by}</span></p>
+  <p class="ge-p">{e.text}</p>
+  <a class="ge-go" href={e.go.href}>{e.go.label}</a>
+  <div class="ge-chips">
+    {e.chips.map((x) => <a href={x.href}>{x.label}</a>)}
+  </div>
+</section>
+
+<style>
+  .ge {
+    display: grid;
+    gap: 0.7rem;
+    margin: 1.25rem 0;
+    padding: 1.1rem 1rem;
+    background: var(--accent-bg);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-lg);
+  }
+  .ge-h {
+    margin: 0;
+    font-size: var(--t-lg);
+    font-weight: 800;
+  }
+  .ge-by {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .ge-p {
+    margin: 0;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .ge-go {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 0 1.3rem;
+    font-weight: 700;
+    color: var(--surface);
+    text-decoration: none;
+    background: var(--brand);
+    border-radius: var(--r-pill);
+  }
+  .ge-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .ge-chips a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    font-size: var(--t-sm);
+    color: var(--text);
+    text-decoration: none;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-pill);
+  }
+</style>

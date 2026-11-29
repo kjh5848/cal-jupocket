@@ -11,6 +11,7 @@ import AnswerBox from "../../../components/AnswerBox.astro";
 import AdSlot from "../../../components/AdSlot.astro";
 import Callout from "../../../components/Callout.astro";
 import HugChatEntry from "../../../components/HugChatEntry.astro";
+import GuideEntry from "../../../components/GuideEntry.astro";
 import r from "../../../rates/hug-jeonse-2026.json";
 
 const L = r.standardLease;
@@ -57,6 +58,7 @@ const QA = [
   <h1>{title}</h1>
   <AnswerBox text={ANSWER} />
   <HugChatEntry />
+  <GuideEntry topicId="housing-loans" />
 
   <h2>전세 계약서 특약 문구, 표준계약서에 이미 인쇄돼 있는 것</h2>
   <p class="qa-lead">전세 계약서를 쓸 때 가장 안전한 출발점은 법무부 표준계약서입니다. 법무부 주택임대차법령정보에서 {REV} 개정본을 받을 수 있고, 사용용(hwp)과 원본 게시용(pdf)이 따로 올라와 있습니다. 중개사가 다른 양식을 쓰면 법무부 원본과 어떻게 다른지 비교해 보라는 안내도 같은 페이지에 있습니다. 받는 곳은 <a href={S.standardLease} rel="noopener" target="_blank">법무부 주택임대차표준계약서 안내</a>이고, 아래 문구는 <a href={L.file} rel="noopener" target="_blank">원본 게시용 PDF</a> 2쪽의 [특약사항]에서 옮겼습니다. 빈칸은 계약할 때 채웁니다.</p>

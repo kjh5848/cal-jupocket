@@ -15,7 +15,8 @@ import AdSenseHead from "../../../components/AdSenseHead.astro";
 import SiteHeader from "../../../components/SiteHeader.astro";
 import SiteFooter from "../../../components/SiteFooter.astro";
 import GuideChat from "../../../components/GuideChat.astro";
-import { DATA, PRODUCTS, limitSummary, rateText, regionalByRegion, targetLine } from "../../../lib/housing-loans";
+import { DATA, PRODUCTS, docsFor, limitSummary, rateText, regionalByRegion, targetLine } from "../../../lib/housing-loans";
+import bank from "../../../lib/housing-loan-answers.json";
 import "../../../styles/global.css";
 
 const title = "전월세 대출 찾기 — 신혼부부·청년 버팀목 조건 확인";
@@ -23,6 +24,19 @@ const description =
   "나이·혼인·소득·순자산·보증금을 하나씩 답하면 신혼부부·청년·신생아 가구 전세·월세·구입 대출 9가지 가운데 조건에 맞아 보이는 곳을 골라 줘요. 한도 상한과 금리 범위, 공식 안내 링크까지 보여 줘요.";
 
 const kindName = { jeonse: "전세", wolse: "월세", buy: "구입" } as const;
+
+// 신청 순서 — 기금포털 '이용절차 및 준비서류' 원문. 전월세 계열은 같고 구입은 다르다(상품별 순서는 준비 서류 절에 있다)
+const rentSteps = docsFor("beotimmok")!;
+const buySteps = docsFor("didimdol")!;
+
+// 자주 묻는 질문 — 미리 확인한 답 묶음에서 고른 9개. 화면에 보이는 글과 구조화 데이터(FAQPage)가 같다
+const FAQ_IDS = ["apply-timing-rent", "apply-timing-buy", "elig-newlywed-jeonse", "elig-didimdol", "def-asset", "def-newlywed", "dup-loan", "house-after", "withdraw"];
+const faq = FAQ_IDS.map((id) => bank.answers.find((a) => a.id === id)!);
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((x) => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } })),
+};
 ---
 
 <html lang="ko">
@@ -31,6 +45,7 @@ const kindName = { jeonse: "전세", wolse: "월세", buy: "구입" } as const;
     <ClarityHead />
     <GtagHead />
     <AdSenseHead />
+    <script type="application/ld+json" set:html={JSON.stringify(faqLd)} is:inline />
   </head>
   <body class="bg-texture">
     <SiteHeader />
@@ -68,6 +83,57 @@ const kindName = { jeonse: "전세", wolse: "월세", buy: "구입" } as const;
         </table>
       </div>
 
+      <h2 id="steps">신청 순서</h2>
+      <p>
+        기금포털 '이용절차 및 준비서류' 원문에 있는 순서예요. 기금e든든 홈페이지나 은행 방문으로 신청해요. 상품마다 은행과 순서가 조금씩 달라서, 상품별 순서는 아래 준비 서류 절에 있어요.
+      </p>
+      <h3>전세·월세 대출(버팀목 계열)</h3>
+      <ol>
+        {rentSteps.steps.map((t) => <li>{t}</li>)}
+      </ol>
+      <h3>집 구입 대출(내집마련 디딤돌)</h3>
+      <ol>
+        {buySteps.steps.map((t) => <li>{t}</li>)}
+      </ol>
+      <p class="meta">{rentSteps.extra[1]}</p>
+
+      <h2 id="docs">준비할 서류</h2>
+      <p>
+        상품별로 기금포털 원문의 준비 서류를 옮겼어요. 기타 심사 때 필요한 서류를 더 요구할 수 있어요. 내 조건의 결과 카드에서도 '준비할 서류 보기'로 같은 내용을 볼 수 있어요.
+      </p>
+      {PRODUCTS.map((p) => {
+        const d = docsFor(p.id)!;
+        return (
+          <details class="doc-fold">
+            <summary>{p.name}</summary>
+            <h4>신청 방법</h4>
+            <ul>{d.apply.map((t) => <li>{t}</li>)}</ul>
+            <h4>이용 절차</h4>
+            <ol>{d.steps.map((t) => <li>{t}</li>)}</ol>
+            <h4>준비 서류</h4>
+            {d.groups.map((g) => (
+              <>
+                <p><strong>{g.group}</strong></p>
+                <ul>{g.items.map((t) => <li>{t}</li>)}</ul>
+              </>
+            ))}
+            <p class="meta"><a href={d.url} target="_blank" rel="noopener noreferrer">{DATA.sourceName} 이용절차 및 준비서류 원문</a></p>
+          </details>
+        );
+      })}
+
+      <h2 id="faq">자주 묻는 질문</h2>
+      <p>
+        기금포털 '대출안내'와 '자주하는 질문' 원문에서 JU포켓이 확인한 답이에요(확인일 {bank.verifiedOn}). 위 도구 아래의 입력창에 궁금한 점을 적으면 같은 자료에서 찾아 드려요.
+      </p>
+      {faq.map((x) => (
+        <>
+          <h3>{x.q}</h3>
+          <p>{x.a}</p>
+          <p class="meta"><a href={x.source} target="_blank" rel="noopener noreferrer">{DATA.sourceName} 원문 보기</a></p>
+        </>
+      ))}
+
       <h2>어느 대출이든 공통으로 보는 조건</h2>
       <ul>
         {DATA.common.map((t) => <li>{t}</li>)}
@@ -104,3 +170,17 @@ const kindName = { jeonse: "전세", wolse: "월세", buy: "구입" } as const;
     <TrackLinks />
   </body>
 </html>
+
+<style>
+  .doc-fold {
+    margin: 0.6rem 0;
+    padding: 0.6rem 0.9rem;
+    background: var(--surface-2);
+    border-radius: var(--r-md);
+  }
+  .doc-fold > summary {
+    min-height: 32px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>

@@ -11,9 +11,9 @@ export interface StatEvent {
   q?: string;
 }
 
-/** 화면에서 온 이벤트를 걸러 낸다 — 이름은 hug_ 로 시작하는 것만, 키는 짧은 영문·숫자만 */
+/** 화면에서 온 이벤트를 걸러 낸다 — 이름은 hug_(전세 도우미)·guide_(단계형 안내, 예: 전월세 대출 찾기)로 시작하는 것만, 키는 짧은 영문·숫자만 */
 export function cleanEvent(b: Record<string, unknown> | null): StatEvent | null {
-  if (!b || typeof b.n !== "string" || !/^hug_[a-z_]{1,30}$/.test(b.n)) return null;
+  if (!b || typeof b.n !== "string" || !/^(hug|guide)_[a-z_]{1,30}$/.test(b.n)) return null;
   const k = typeof b.k === "string" && /^[\w.-]{0,40}$/.test(b.k) ? b.k : "";
   const page = typeof b.page === "string" && /^\/[\w\-/]{0,80}$/.test(b.page) ? b.page : "";
   // 질문 문장은 미리 준비한 답으로 답했을 때만 받는다(그 밖의 글 질문은 /api/hug-chat 이 남긴다)

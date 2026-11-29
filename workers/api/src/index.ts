@@ -56,6 +56,11 @@ async function record(env: Env, ev: NonNullable<ReturnType<typeof cleanEvent>>, 
   const inc = (name: string, key = "") =>
     env.DB.prepare("INSERT INTO chat_stats (day, name, key, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT(day, name, key) DO UPDATE SET n = n + 1").bind(day, name, key).run();
   await inc(ev.n, ev.k);
+  // 대출 찾기 등 guide_ 이벤트는 건수만 센다 — users·active 는 전세 도우미의 "연 사람/쓴 사람"이라 섞으면 그 숫자가 부푼다
+  if (ev.n.startsWith("guide_")) {
+    if ((await bump(env, `gu:${ipKey}`, day)) === 1) await inc("guide_users");
+    return;
+  }
   if ((await bump(env, `u:${ipKey}`, day)) === 1) await inc("users");
   if (ev.n !== "hug_open" && (await bump(env, `a:${ipKey}`, day)) === 1) await inc("active");
   if (ev.q) {

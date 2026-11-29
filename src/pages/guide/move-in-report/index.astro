@@ -9,6 +9,7 @@ import GuideLayout from "../../../layouts/GuideLayout.astro";
 import AnswerBox from "../../../components/AnswerBox.astro";
 import AdSlot from "../../../components/AdSlot.astro";
 import AffiliateBox from "../../../components/AffiliateBox.astro";
+import GuideEntry from "../../../components/GuideEntry.astro";
 import m from "../../../rates/moving-2026.json";
 import { manwon, eokwon } from "../../../lib/won";
 
@@ -36,6 +37,7 @@ const QA = [
 <GuideLayout title={title} description={description} updated={m.verifiedOn} faq={QA}>
   <h1>{title}</h1>
   <AnswerBox text={ANSWER} />
+  <GuideEntry topicId="housing-loans" />
 
   <h2>{QA[0].q}</h2>
   <p class="qa-lead">{QA[0].a}</p>

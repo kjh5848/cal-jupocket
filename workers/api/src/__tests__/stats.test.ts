@@ -8,6 +8,27 @@ describe("사용 집계 이벤트 거르기", () => {
     expect(cleanEvent({ n: "hug_OPEN" })).toBeNull();
     expect(cleanEvent(null)).toBeNull();
   });
+  it("guide_ 로 시작하는 이름도 받는다(단계형 안내)", () => {
+    expect(cleanEvent({ n: "guide_result", k: "housing-loans", page: "/tools/housing-loan-finder/" })).toEqual({ n: "guide_result", k: "housing-loans", page: "/tools/housing-loan-finder/" });
+    expect(cleanEvent({ n: "guide_unhelpful_why", k: "housing-loans.a-no-case", page: "/tools/housing-loan-finder/" })).toEqual({
+      n: "guide_unhelpful_why",
+      k: "housing-loans.a-no-case",
+      page: "/tools/housing-loan-finder/",
+    });
+    for (const n of ["guide_answer", "guide_miss", "guide_helpful", "guide_unhelpful", "guide_schedule"]) expect(cleanEvent({ n, k: "housing-loans" })?.n).toBe(n);
+  });
+  it("guide_ 이름도 모양이 틀리면 버린다", () => {
+    expect(cleanEvent({ n: "guide_" })).toBeNull();
+    expect(cleanEvent({ n: "guide_OPEN" })).toBeNull();
+    expect(cleanEvent({ n: "guide-result" })).toBeNull();
+    expect(cleanEvent({ n: "guide_" + "a".repeat(31) })).toBeNull();
+    expect(cleanEvent({ n: "xguide_result" })).toBeNull();
+    expect(cleanEvent({ n: "other_result" })).toBeNull();
+  });
+  it("guide_ 이벤트는 질문 글(q)을 받지 않는다", () => {
+    expect(cleanEvent({ n: "guide_miss", k: "housing-loans", q: "몰래 넣은 글" })?.q).toBeUndefined();
+    expect(cleanEvent({ n: "guide_answer", k: "housing-loans", q: "몰래 넣은 글" })).toEqual({ n: "guide_answer", k: "housing-loans", page: "" });
+  });
   it("키·페이지가 이상하면 비운다", () => {
     expect(cleanEvent({ n: "hug_guide", k: "a b<script>", page: "https://x" })).toEqual({ n: "hug_guide", k: "", page: "" });
     expect(cleanEvent({ n: "hug_guide", k: "landlord-gone", page: "/jeonse-chat/" })).toEqual({ n: "hug_guide", k: "landlord-gone", page: "/jeonse-chat/" });
