@@ -1,0 +1,106 @@
+---
+/**
+ * 전월세 대출 찾기 — 단계형 안내 도구(/tools/, 2026-11-29). 검색에 나가는 페이지(noindex 아님).
+ *
+ * 질문에 하나씩 답하면 주택도시기금 9개 상품 중 조건에 맞아 보이는 것을 골라 준다. 판정은 lib/housing-loans.ts 규칙,
+ * 숫자는 전부 rates/housing-loans-2026.json(기금포털 원문 대조) 한 곳에서 읽는다 — 이 페이지에도 숫자를 적지 않는다.
+ * 화면은 범용 틀(components/GuideChat.astro). 광고는 도구 밖(페이지 끝)에만 둔다.
+ */
+import BaseHead from "../../../components/BaseHead.astro";
+import AdSlot from "../../../components/AdSlot.astro";
+import ClarityHead from "../../../components/ClarityHead.astro";
+import GtagHead from "../../../components/GtagHead.astro";
+import TrackLinks from "../../../components/TrackLinks.astro";
+import AdSenseHead from "../../../components/AdSenseHead.astro";
+import SiteHeader from "../../../components/SiteHeader.astro";
+import SiteFooter from "../../../components/SiteFooter.astro";
+import GuideChat from "../../../components/GuideChat.astro";
+import { DATA, PRODUCTS, limitSummary, rateText, regionalByRegion, targetLine } from "../../../lib/housing-loans";
+import "../../../styles/global.css";
+
+const title = "전월세 대출 찾기 — 신혼부부·청년 버팀목 조건 확인";
+const description =
+  "나이·혼인·소득·순자산·보증금을 하나씩 답하면 신혼부부·청년·신생아 가구 전세·월세·구입 대출 9가지 가운데 조건에 맞아 보이는 곳을 골라 줘요. 한도 상한과 금리 범위, 공식 안내 링크까지 보여 줘요.";
+
+const kindName = { jeonse: "전세", wolse: "월세", buy: "구입" } as const;
+---
+
+<html lang="ko">
+  <head>
+    <BaseHead title={title} description={description} />
+    <ClarityHead />
+    <GtagHead />
+    <AdSenseHead />
+  </head>
+  <body class="bg-texture">
+    <SiteHeader />
+    <main>
+      <h1>전월세 대출 찾기</h1>
+      <p class="qa-lead">
+        전세·월세·집 구입 가운데 하나를 고르고 나이, 혼인 상태, 소득, 순자산, 보증금을 차례로 답하면 주택도시기금 대출 {PRODUCTS.length}가지 중
+        <strong>조건에 맞아 보이는 곳</strong>을 골라 드려요. 결과마다 예상 한도 상한과 금리 범위, 공식 안내 링크, 확인한 날짜를 함께 보여 줘요.
+        답은 이 브라우저 안에서만 계산하고 서버로 보내지 않아요.
+      </p>
+
+      <GuideChat topicId="housing-loans" />
+
+      <h2>이 도구가 보는 대출 {PRODUCTS.length}가지</h2>
+      <p>
+        한도와 금리는 상품 안내의 범위만 옮긴 값이에요. 실제 한도와 금리는 소득, 보증금, 보증기관 심사, 대출 기간에 따라 달라져요.
+      </p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>구분</th><th>이름</th><th>대상</th><th>한도</th><th>금리</th><th>공식 안내</th></tr>
+          </thead>
+          <tbody>
+            {PRODUCTS.map((p) => (
+              <tr>
+                <td>{kindName[p.kind]}</td>
+                <th scope="row">{p.name}</th>
+                <td>{targetLine(p)}</td>
+                <td>{limitSummary(p)}</td>
+                <td>{rateText(p.rate)}</td>
+                <td><a href={p.url} target="_blank" rel="noopener noreferrer">{DATA.sourceName}</a></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2>어느 대출이든 공통으로 보는 조건</h2>
+      <ul>
+        {DATA.common.map((t) => <li>{t}</li>)}
+      </ul>
+
+      <h2>우리 지역 추가 지원</h2>
+      <p>{DATA.regionalNote}</p>
+      {regionalByRegion().map((g) => (
+        <>
+          <h3>{g.region}</h3>
+          <ul>
+            {g.items.map((r) => (
+              <li>
+                <a href={r.url} target="_blank" rel="noopener noreferrer">{r.name}</a> — {r.who}
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
+
+      <p class="meta">
+        출처: {DATA.sourceName} 각 상품 대출안내 · 확인일 {DATA.verifiedOn}. 법·기준이 바뀌면 달라질 수 있으니 신청 전에 공식 안내를 다시 확인하세요.
+        JU포켓은 주택도시기금·은행이 아니에요.
+      </p>
+
+      <p>
+        함께 보면 좋은 도구: <a href="/jeonse-chat/">전세 도우미</a>(계약일·잔금일로 전입신고와 대출·보증 신청 마감 날짜 뽑기) ·
+        <a href="/guide/hug-jeonse-checklist/">HUG 전세대출 체크리스트</a>.
+      </p>
+
+      <AdSlot label="housing-loan-finder-result" />
+    </main>
+    <SiteFooter />
+    <TrackLinks />
+  </body>
+</html>

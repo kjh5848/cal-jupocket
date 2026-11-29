@@ -352,6 +352,7 @@ export const clusters: Cluster[] = [
       { href: "/guide/hug-jeonse-checklist/", title: "HUG 전세대출 체크리스트 — 계약일·잔금일·만료일을 넣으면 신고·보증·갱신 통지 날짜가 나옵니다", kind: "guide", icon: "checklist" },
       { href: "/guide/hug-jeonse-guarantee-calculator/", title: "HUG 전세보증 가능 여부 계산기", kind: "calc", icon: "calculator", blurb: "공시가격·보증금·근저당 → 보증한도·가입 가능 여부(추산)" },
       { href: "/guide/jeonse-special-clauses/", title: "전세 계약서 특약 문구 — 표준계약서에 인쇄된 6가지와 넣으면 안 되는 것", kind: "guide", icon: "checklist" },
+      { href: "/tools/housing-loan-finder/", title: "전월세 대출 찾기", kind: "calc", icon: "checklist", blurb: "나이·혼인·소득·순자산·보증금 → 신혼·청년·신생아 전세·월세·구입 대출 9가지 중 조건에 맞아 보이는 곳" },
     ],
   },
   /*

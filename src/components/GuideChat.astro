@@ -1,0 +1,377 @@
+---
+/**
+ * 단계형 안내 화면 — 주제를 가리지 않는 범용 틀(2026-11-29).
+ *
+ * 주제는 id 로 고른다(lib/guide-topics.ts). 질문·규칙·숫자는 주제 파일에 있고, 이 컴포넌트와 scripts/guide-chat.ts 는
+ * 틀만 안다. 비공식 고지는 주제가 정한 문구를 맨 위에 늘 보이게 둔다. 광고는 이 안에 넣지 않는다.
+ * 답은 이 브라우저에만 저장되고 서버로 보내지 않는다.
+ */
+import { guideTopics } from "../lib/guide-topics";
+
+interface Props {
+  topicId: string;
+}
+const { topicId } = Astro.props;
+const topic = guideTopics[topicId];
+if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
+---
+
+<section class="gc" data-guide={topic.id} aria-label={topic.title}>
+  <p class="gc-disclaimer" role="note">{topic.disclaimer}</p>
+  <div class="gc-bar">
+    <span class="gc-bar-title">{topic.title}</span>
+    <button type="button" class="gc-reset" data-gc-reset hidden>처음부터 다시</button>
+  </div>
+  <div class="gc-log" data-gc-log>
+    <noscript><p>이 도구는 자바스크립트가 켜져 있어야 써요.</p></noscript>
+  </div>
+</section>
+
+<script src="../scripts/guide-chat.ts"></script>
+
+<style is:global>
+  .gc {
+    --gc-bubble: var(--surface);
+    --gc-me: var(--brand);
+    --gc-me-text: var(--surface);
+    --gc-sub: var(--muted);
+    margin: 1.25rem 0;
+    padding: 0 0 1rem;
+    background: var(--surface-2);
+    border-radius: var(--r-lg);
+  }
+  /* 비공식 고지 — 도구 안에서 스크롤해도 위에 붙어 남는다 */
+  .gc-disclaimer {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: 0.5rem 0.5rem 0;
+    padding: 0.6rem 0.9rem;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--brand-wash);
+    border-radius: var(--r-md);
+  }
+  .gc-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem 0;
+  }
+  .gc-bar-title {
+    font-size: var(--t-sm);
+    font-weight: 700;
+    color: var(--gc-sub);
+  }
+  .gc-reset,
+  .gc-cancel,
+  .gc-edit {
+    position: relative;
+    min-height: 32px;
+    padding: 0 0.8rem;
+    font: inherit;
+    font-size: var(--t-sm);
+    color: var(--text);
+    background: var(--surface);
+    border: 0;
+    border-radius: var(--r-pill);
+    cursor: pointer;
+  }
+  .gc-reset::after,
+  .gc-cancel::after,
+  .gc-edit::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+  .gc-reset[hidden] {
+    display: none;
+  }
+  .gc-log {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+    padding: 0.8rem 0.75rem 0;
+  }
+  .gc-log p {
+    margin: 0;
+  }
+  .gc-bot {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: 0.5rem;
+    align-items: start;
+  }
+  .gc-ava {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--surface);
+    background: var(--brand);
+    border-radius: var(--r-lg);
+  }
+  .gc-body {
+    display: grid;
+    gap: 0.55rem;
+    justify-self: start;
+    max-width: min(100%, 36rem);
+    padding: 0.65rem 0.85rem;
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--gc-bubble);
+    border-radius: var(--r-lg);
+    border-top-left-radius: var(--r-xs);
+    overflow-wrap: anywhere;
+  }
+  .gc-q {
+    font-weight: 700;
+  }
+  .gc-hint {
+    font-size: var(--t-sm);
+    line-height: 1.5;
+    color: var(--gc-sub);
+  }
+  .gc-user {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+  }
+  .gc-user-text {
+    max-width: 78%;
+    padding: 0.5rem 0.8rem;
+    line-height: 1.5;
+    color: var(--gc-me-text);
+    background: var(--gc-me);
+    border-radius: var(--r-lg);
+    border-top-right-radius: var(--r-xs);
+    overflow-wrap: anywhere;
+  }
+  .gc-opts {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .gc-opts button {
+    display: grid;
+    align-content: center;
+    gap: 0.1rem;
+    min-height: 44px;
+    padding: 0.55rem 0.8rem;
+    font: inherit;
+    text-align: left;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 0;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+  }
+  .gc-opts button:hover {
+    background: var(--brand-wash);
+  }
+  .gc-opts button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--brand);
+  }
+  .gc-opts small {
+    font-size: var(--t-sm);
+    line-height: 1.45;
+    color: var(--gc-sub);
+  }
+  .gc-cancel {
+    justify-self: start;
+    color: var(--gc-sub);
+  }
+  .gc-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .gc-num {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .gc-num-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .gc-num-row input {
+    flex: 1 1 8rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 0.7rem;
+    font: inherit;
+    font-size: max(16px, 1rem);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--text);
+    background: var(--gc-bubble);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+  }
+  .gc-num-row input[aria-invalid="true"] {
+    border-color: var(--chart-loss);
+  }
+  .gc-unit {
+    flex: none;
+    color: var(--gc-sub);
+  }
+  .gc-go {
+    flex: none;
+    min-height: 44px;
+    padding: 0 1rem;
+    font: inherit;
+    font-weight: 700;
+    color: var(--gc-me-text);
+    background: var(--gc-me);
+    border: 0;
+    border-radius: var(--r-md);
+    cursor: pointer;
+  }
+  .gc-preview {
+    min-height: 1.4em;
+    font-weight: 700;
+    color: var(--brand);
+  }
+  .gc-err {
+    font-size: var(--t-sm);
+    font-weight: 600;
+    color: var(--chart-loss);
+  }
+  .gc-err[hidden] {
+    display: none;
+  }
+
+  /* 결과 카드 — 색만으로 알리지 않게 상태 글자를 항상 붙인다 */
+  .gc-results {
+    display: grid;
+    gap: 0.7rem;
+    margin-left: 2.75rem;
+  }
+  .gc-card {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.8rem 0.9rem;
+    background: var(--gc-bubble);
+    border-radius: var(--r-md);
+    border-left: 5px solid var(--gc-sub);
+  }
+  .gc-card.gc-fit {
+    border-left-color: var(--chart-gain);
+  }
+  .gc-card.gc-check {
+    border-left-color: var(--chart-loss);
+  }
+  .gc-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+  }
+  .gc-card-head h3 {
+    margin: 0;
+    font-size: 1.02rem;
+  }
+  .gc-badge {
+    padding: 0.1rem 0.55rem;
+    font-size: var(--t-xs);
+    font-weight: 700;
+    color: var(--text);
+    background: var(--surface-2);
+    border-radius: var(--r-pill);
+  }
+  .gc-fit .gc-badge {
+    color: var(--chart-gain);
+  }
+  .gc-check .gc-badge {
+    color: var(--chart-loss);
+  }
+  .gc-card-sub {
+    font-size: var(--t-sm);
+    font-weight: 700;
+    color: var(--gc-sub);
+  }
+  .gc-list {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: var(--t-sm);
+    line-height: 1.55;
+  }
+  .gc-figs {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+  }
+  .gc-figs > div {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: 0.5rem;
+    font-size: var(--t-sm);
+  }
+  .gc-figs dt {
+    color: var(--gc-sub);
+  }
+  .gc-figs dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .gc-notes summary,
+  .gc-out summary {
+    min-height: 32px;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .gc-out {
+    display: grid;
+    gap: 0.7rem;
+  }
+  .gc-out > summary {
+    padding: 0.5rem 0.2rem;
+  }
+  .gc-card-foot {
+    font-size: var(--t-xs);
+    color: var(--gc-sub);
+  }
+  .gc-sec,
+  .gc-fb {
+    display: grid;
+    gap: 0.4rem;
+    margin-left: 2.75rem;
+    padding: 0.8rem 0.9rem;
+    background: var(--gc-bubble);
+    border-radius: var(--r-md);
+  }
+  .gc-sec-title {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .gc-sub {
+    color: var(--gc-sub);
+  }
+  .gc-fb-row {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+  @media (max-width: 30rem) {
+    .gc-results,
+    .gc-sec,
+    .gc-fb {
+      margin-left: 0;
+    }
+    .gc-figs > div {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+  }
+</style>

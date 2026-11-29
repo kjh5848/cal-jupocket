@@ -387,6 +387,7 @@ export const hubEntries: HubEntry[] = [
   { no: 360, href: "/guide/hug-jeonse-checklist/", label: "HUG 전세대출 체크리스트", kind: "guide" },
   { no: 361, href: "/guide/hug-jeonse-guarantee-calculator/", label: "HUG 전세보증 가능 여부 계산기", kind: "calc" },
   { no: 362, href: "/guide/jeonse-special-clauses/", label: "전세 계약서 특약 — 문구·넣으면 안 되는 것", kind: "guide" },
+  { no: 363, href: "/tools/housing-loan-finder/", label: "전월세 대출 찾기 — 신혼부부·청년 버팀목 조건 확인", kind: "calc" },
 ];
 
 /** 다음에 쓸 번호. 새 글을 추가할 때 이 값을 쓴다. */
