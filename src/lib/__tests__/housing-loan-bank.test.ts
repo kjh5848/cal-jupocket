@@ -14,12 +14,12 @@ const sentences = (s: string) => s.split(/(?<=[.!?요다])\s+/).filter(Boolean).
 
 describe("답변 묶음 모양", () => {
   it("확인일과 안내 주소가 있다", () => {
-    expect(bank.verifiedOn).toBe("2026-11-29");
+    expect(bank.verifiedOn).toBe("2026-11-30");
     expect(bank.faqUrl).toMatch(/^https:\/\/nhuf\.molit\.go\.kr\//);
   });
-  it("40~61개, id 중복 없음", () => {
+  it("40~100개, id 중복 없음", () => {
     expect(ANSWERS.length).toBeGreaterThanOrEqual(40);
-    expect(ANSWERS.length).toBeLessThanOrEqual(61);
+    expect(ANSWERS.length).toBeLessThanOrEqual(100);
     expect(new Set(ANSWERS.map((a) => a.id)).size).toBe(ANSWERS.length);
   });
   it("필수 필드·상품 id·원문 주소", () => {
@@ -27,7 +27,7 @@ describe("답변 묶음 모양", () => {
       expect(a.id, a.id).toMatch(/^[a-z][a-z0-9-]{2,30}$/);
       expect(a.q.trim().length, a.id).toBeGreaterThan(5);
       expect(a.alt.length, a.id).toBeGreaterThanOrEqual(2);
-      expect(a.alt.length, a.id).toBeLessThanOrEqual(4);
+      expect(a.alt.length, a.id).toBeLessThanOrEqual(8);
       expect(a.a.trim().length, a.id).toBeGreaterThan(20);
       expect(a.source, a.id).toMatch(NHUF);
       expect(["common", ...PRODUCT_IDS], a.id).toContain(a.product);

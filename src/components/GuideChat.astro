@@ -22,12 +22,13 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
     <span class="gc-bar-title">{topic.title}</span>
     <button type="button" class="gc-reset" data-gc-reset hidden>처음부터 다시</button>
   </div>
+  {topic.intro && <p class="gc-hint gc-intro">{topic.intro}</p>}
   <div class="gc-log" data-gc-log>
     <noscript><p>이 도구는 자바스크립트가 켜져 있어야 써요.</p></noscript>
   </div>
   {
     topic.qa && (
-      <section class="gc-qa" data-gc-qa hidden aria-label="궁금한 점 물어보기">
+      <section class="gc-qa" id={`gc-qa-${topic.id}`} data-gc-qa hidden aria-label="궁금한 점 물어보기">
         <h3 class="gc-qa-title">궁금한 점을 적어 보세요</h3>
         <p class="gc-hint">JU포켓이 {topic.qa.sourceName} 원문에서 미리 확인해 둔 답 가운데서 찾아 드려요. 적은 글은 서버로 보내지 않아요.</p>
         <div class="gc-chips" data-gc-qa-chips />
@@ -85,7 +86,7 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   .gc-cancel,
   .gc-edit {
     position: relative;
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 0.8rem;
     font: inherit;
     font-size: var(--t-sm);
@@ -343,7 +344,9 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   }
   .gc-notes summary,
   .gc-out summary {
-    min-height: 32px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
     font-size: var(--t-sm);
     font-weight: 600;
     cursor: pointer;
@@ -395,7 +398,7 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   }
   .gc-chip {
     position: relative;
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 0.8rem;
     font: inherit;
     font-size: var(--t-sm);
@@ -427,7 +430,9 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
     display: none;
   }
   .gc-docs summary {
-    min-height: 32px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
     font-size: var(--t-sm);
     font-weight: 700;
     cursor: pointer;
@@ -521,6 +526,70 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
     grid-template-columns: minmax(0, 1fr);
     gap: 0.8rem;
   }
+  .gc-intro {
+    margin: 0.5rem 0.9rem 0;
+  }
+  /* 결과 맨 위 — 내 답 요약 · 지금 할 일 */
+  .gc-summary,
+  .gc-todo {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .gc-sum-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .gc-sum-chip {
+    padding: 0.15rem 0.6rem;
+    font-size: var(--t-sm);
+    background: var(--surface-2);
+    border-radius: var(--r-pill);
+  }
+  .gc-near {
+    border-left-color: var(--chart-loss);
+  }
+  .gc-near p {
+    margin: 0;
+  }
+  /* 결과 바로 아래 — 글 질문으로 가기 · 처음부터 다시 */
+  .gc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: 2.75rem;
+  }
+  .gc-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1rem;
+    font: inherit;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+    background: var(--gc-bubble);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-pill);
+    cursor: pointer;
+  }
+  .gc-confirm {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.55rem 0.7rem;
+    background: var(--brand-wash);
+    border-radius: var(--r-sm);
+  }
+  .gc-confirm[hidden] {
+    display: none;
+  }
+  .gc-confirm p {
+    margin: 0;
+  }
   /* 말풍선 안에 든 평가·용어 상자는 들여쓰지 않는다 */
   .gc-body .gc-fb {
     margin-left: 0;
@@ -530,6 +599,7 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   @media (max-width: 30rem) {
     .gc-results,
     .gc-sec,
+    .gc-actions,
     .gc-fb {
       margin-left: 0;
     }

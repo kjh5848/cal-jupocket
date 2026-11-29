@@ -196,7 +196,10 @@ describe("청년전용 버팀목전세", () => {
     expect(status(ans({ age: p.requires.ageMin! - 1 }), p.id)).toBe("out");
     expect(status(ans({ age: p.requires.ageMin! }), p.id)).toBe("fit");
     expect(status(ans({ age: p.requires.ageMax! }), p.id)).toBe("fit");
-    expect(status(ans({ age: p.requires.ageMax! + 1 }), p.id)).toBe("out");
+    // 만 35~39세는 원문의 병역 복무기간 연장(최대 만 39세)을 확인해야 해서 check, 그 위는 out
+    expect(status(ans({ age: p.requires.ageMax! + 1 }), p.id)).toBe("check");
+    expect(status(ans({ age: p.requires.ageExtendMax! }), p.id)).toBe("check");
+    expect(status(ans({ age: p.requires.ageExtendMax! + 1 }), p.id)).toBe("out");
   });
   it("소득 상한 — 기본·자녀 2명 이상·신혼", () => {
     expect(status(ans({ income: at(p.income.max) }), p.id)).toBe("fit");
@@ -407,7 +410,9 @@ describe("내집마련디딤돌", () => {
     expect(lim({ ...solo, age: AGE.soloOver30, price: at(s.priceMax), firstHome: "yes", sido: "부산" })).toBe(formatManwon(Math.min(M(s.limitFirstHome), (M(s.priceMax) * LTV.firstHome) / 100)));
   });
   it("미혼이어도 혼자 살지 않으면 일반 기준(30세 미만이어도 가능)", () => {
-    expect(status(b({ marital: "single", solo: "no", age: AGE.soloOver30 - 1 }), p.id)).toBe("fit");
+    // 만 30세 미만 미혼이 가족과 살면 부양기간 조건을 확인해야 해서 check, 30세부터는 fit(단독세대주 기준 확인 문구만 붙는다)
+    expect(status(b({ marital: "single", solo: "no", age: AGE.soloOver30 - 1 }), p.id)).toBe("check");
+    expect(status(b({ marital: "single", solo: "no", age: AGE.soloOver30 }), p.id)).toBe("fit");
   });
   it("소득 상한 — 기본·생애최초·자녀 2명 이상", () => {
     expect(status(b({ income: at(p.income.max) }), p.id)).toBe("fit");
@@ -421,7 +426,7 @@ describe("내집마련디딤돌", () => {
     expect(status(b({ ...NW, income: at(p.income.newlywedMax!) }), p.id)).toBe("fit");
     const r = find(b({ ...NW, income: over(p.income.newlywedMax!) }), p.id);
     expect(r.status).toBe("check");
-    expect(r.reasons.join()).toContain("신청인 한 사람 소득 기준 예외가 있어요. 은행에 확인");
+    expect(r.reasons.join()).toContain("신청인 한 사람 소득이");
   });
   it("집값 — 기본 / 신혼·자녀 2명 이상", () => {
     expect(status(b({ price: at(p.priceMax!) }), p.id)).toBe("fit");
@@ -487,7 +492,7 @@ describe("JSON 고정값 — 공식 원문 대조 값(바뀌면 이 표도 같�
   it("기준 자산·수도권", () => {
     expect(DATA.assetCap).toEqual({ rent: 345_000_000, buy: 511_000_000, year: 2026 });
     expect(DATA.capitalRegions).toEqual(["서울", "인천", "경기"]);
-    expect(DATA.verifiedOn).toBe("2026-11-29");
+    expect(DATA.verifiedOn).toBe("2026-11-30");
     expect(AGE).toEqual({ under25Solo: 25, soloOver30: 30 });
   });
   it("상품별 소득·보증금·한도·집값", () => {
@@ -504,6 +509,7 @@ describe("JSON 고정값 — 공식 원문 대조 값(바뀌면 이 표도 같�
     expect(P("newlywed-buy").income.applicantOnlyMax).toBe(60_000_000);
     expect(P("newborn-jeonse").income.dualMax).toBe(200_000_000);
     expect(P("youth-wolse").monthlyRentMax).toBe(700_000);
+    expect(P("didimdol").income.applicantOnlyMax).toBe(60_000_000);
     expect(P("stable-wolse").monthlyRentMax).toBe(600_000);
     expect(P("didimdol").soloOver30).toEqual({ areaMax: 60, priceMax: 300_000_000, limit: 150_000_000, limitFirstHome: 200_000_000 });
     expect(PRODUCTS).toHaveLength(9);

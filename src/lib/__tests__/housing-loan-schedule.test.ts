@@ -142,11 +142,11 @@ describe("날짜 계산 결과", () => {
   it("전입일이 더 빠르면 전입일 기준이라고 알린다", () => {
     const r = computeSchedule("jeonse", { contractType: "new", payDay: "2026-12-20", moveSame: "diff", moveIn: "2026-12-05" }, today);
     expect(r.items[0].date).toBe("2027-03-05");
-    expect(r.notes[0]).toContain("전입일(2026-12-05)이 잔금지급일(2026-12-20)보다 빨라서");
+    expect(r.notes[0]).toContain("전입일(2026년 12월 5일 (토))이 잔금지급일(2026년 12월 20일 (일))보다 빨라서");
   });
   it("이미 지난 날짜면 알린다", () => {
     const r = computeSchedule("jeonse", { contractType: "new", payDay: "2026-06-01", moveSame: "same" }, today);
-    expect(r.items[0].dday).toBe("D+" + (today - day("2026-09-01")));
+    expect(r.items[0].dday).toBe(`${today - day("2026-09-01")}일 지남`);
     expect(r.notes.join(" ")).toContain("이미 지난 날짜");
   });
   it("갱신 — 갱신일부터 3개월, HF 갱신 안내가 붙는다", () => {
@@ -187,5 +187,79 @@ describe("결과에 서류가 붙는다", () => {
     expect(housingLoans.qa?.answers.length).toBeGreaterThanOrEqual(40);
     expect(housingLoans.terms?.length).toBeGreaterThanOrEqual(18);
     expect(housingLoans.schedule).toBeTypeOf("function");
+  });
+});
+
+// ---------- 2026-11-30 QA 반영: U6(벗어난 대출의 기한은 묻지도 안내하지도 않는다) · U7(날짜 표기) ----------
+import { dayInfo } from "../guide-engine";
+
+describe("U6 — 벗어난 대출의 기한은 묻지도 안내하지도 않는다", () => {
+  const today = day("2026-11-30");
+  const live = (...ids: string[]) => new Set(ids);
+  it("월세: 청년 보증부월세가 벗어나고 주거안정월세만 남으면 잔금·전입일 대신 만기일만 묻는다", () => {
+    const s = scheduleFor({ kind: "wolse" }, live("stable-wolse"))!;
+    expect(visibleSteps(s, {}).map((x) => x.id)).toEqual(["endDay"]);
+    const r = s.compute({ endDay: "2027-08-31" }, today);
+    expect(r.items.map((i) => i.title)).toEqual(["주거안정월세대출"]);
+    expect(r.items[0].dateText).toBe("2027년 8월 31일 (화)");
+    // 청년 보증부월세 규칙(잔금지급일부터 3개월)이 이 대출 규칙처럼 붙지 않는다
+    expect(r.notes.join(" ")).not.toContain("잔금지급일");
+    expect(r.notes.join(" ")).not.toContain("3개월 이내까지 신청");
+  });
+  it("월세: 주거안정월세가 벗어나고 청년 보증부월세만 남으면 만기일 질문이 없다", () => {
+    const s = scheduleFor({ kind: "wolse" }, live("youth-wolse"))!;
+    const ids = visibleSteps(s, { contractType: "new", payDay: "2026-12-10", moveSame: "same" }).map((x) => x.id);
+    expect(ids).not.toContain("wantEnd");
+    expect(ids).not.toContain("endDay");
+    const r = s.compute({ contractType: "new", payDay: "2026-12-10", moveSame: "same" }, today);
+    expect(r.items.map((i) => i.title)).toEqual(["청년전용 보증부월세대출"]);
+    expect(r.notes.join(" ")).not.toContain("HF 월세자금보증");
+  });
+  it("둘 다 살아 있으면(또는 live 를 안 주면) 예전처럼 전부", () => {
+    for (const s of [scheduleFor({ kind: "wolse" }, live("youth-wolse", "stable-wolse"))!, scheduleFor({ kind: "wolse" })!]) {
+      expect(visibleSteps(s, { contractType: "new", wantEnd: "yes" }).map((x) => x.id)).toContain("endDay");
+    }
+  });
+  it("구입: 벗어난 상품은 빠지고, 신생아 특례 대환 문장은 그 상품이 있을 때만", () => {
+    const s = scheduleFor({ kind: "buy" }, live("didimdol"))!;
+    const r = s.compute({ registry: "before" }, today);
+    expect(r.items.map((i) => i.title)).toEqual(["내집마련디딤돌대출"]);
+    expect(r.notes.join(" ")).not.toContain("신생아 특례");
+    const r2 = scheduleFor({ kind: "buy" }, live("newborn-buy", "didimdol"))!.compute({ registry: "before" }, today);
+    expect(r2.notes.join(" ")).toContain("신생아 특례 디딤돌대출의 대환대출");
+  });
+  it("housingLoans.schedule 은 결과가 벗어난 상품을 걸러 넘긴다", () => {
+    // 29세·혼자 사는 미혼 월세 — 청년 보증부월세는 맞고, 주거안정월세는 월세가 한도를 넘어 벗어난다
+    const a: Answers = { kind: "wolse", homeless: "yes", age: 29, marital: "single", solo: "yes", children: "0", income: 3000, asset: "rent", sido: "서울", deposit: 3000, monthlyRent: 65 };
+    const live = new Set(evaluate(a).filter((r) => r.status !== "out").map((r) => r.id));
+    expect(live.has("stable-wolse")).toBe(false);
+    expect(live.has("youth-wolse")).toBe(true);
+    const ids = visibleSteps(housingLoans.schedule!(a)!, { contractType: "new" }).map((x) => x.id);
+    expect(ids).not.toContain("wantEnd");
+  });
+});
+
+describe("U7 — 날짜 표기", () => {
+  const today = day("2026-11-30");
+  it("안내 문장의 날짜도 '2027년 3월 10일 (수)' 한 가지로 쓴다", () => {
+    const r = computeSchedule("jeonse", { contractType: "new", payDay: "2026-12-10", moveSame: "same" }, today);
+    expect(r.items[0].dateText).toBe("2027년 3월 10일 (수)");
+    expect(r.notes[0]).toContain("2026년 12월 10일 (목)");
+    expect(r.notes.join(" ")).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    const reg = computeSchedule("buy", { registry: "done", registryDay: "2026-11-02" }, today);
+    expect(reg.notes.join(" ")).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(reg.notes[0]).toContain("2026년 11월 2일 (월)");
+  });
+  it("갱신 문장: 갱신일이 괄호 안에 들어가지 않는다", () => {
+    const r = computeSchedule("jeonse", { contractType: "renew", renewDay: "2026-11-01" }, today);
+    expect(r.notes[0]).toContain("갱신일(월세에서 전세로 전환했다면 전환일) 2026년 11월 1일 (일)부터");
+    expect(r.notes[0]).not.toContain("전환일 2026");
+    expect(r.notes[0]).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+  it("지난 날짜는 'N일 지남', 앞으로는 D-N, 오늘은 D-Day", () => {
+    expect(dayInfo(day("2026-09-01"), today).dday).toBe("90일 지남");
+    expect(dayInfo(day("2026-11-29"), today).dday).toBe("1일 지남");
+    expect(dayInfo(day("2027-03-10"), today).dday).toBe("D-100");
+    expect(dayInfo(today, today).dday).toBe("D-Day");
   });
 });

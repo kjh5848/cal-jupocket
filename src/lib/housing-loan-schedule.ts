@@ -7,11 +7,12 @@
  * - buy: 소유권이전등기를 하기 전에 신청, 이미 등기했다면 이전등기 접수일부터 3개월 이내(신생아 특례 디딤돌의 대환은 제한 없음)
  * 몇 개월인지는 rates/housing-loans-2026.json 의 applyWindow 에서 읽는다. 마감일은 addMonths(기준일, 개월) —
  * /jeonse-chat/(lib/hug-jeonse.ts)와 같은 방식이라 두 도구가 같은 날짜를 낸다. 휴일·주말로 미루지 않는다(원문에 그런 말이 없다).
+ * 결과에서 벗어난(out) 대출의 기한은 묻지도, 안내하지도 않는다(live 로 받는다). 날짜는 "2027년 3월 10일 (수)" 한 가지 표기로 쓴다.
  * 순수 함수만 있다(DOM·네트워크 없음).
  */
 import raw from "../rates/housing-loans-2026.json";
 import { addMonths, fromDay, toDay } from "./date-calc";
-import { dayInfo, type Answers, type Schedule, type ScheduleItem, type ScheduleResult, type Step } from "./guide-engine";
+import { dateLabel, dayInfo, type Answers, type Schedule, type ScheduleItem, type ScheduleResult, type Step } from "./guide-engine";
 
 export type ApplyRule = "rent" | "contract-end" | "buy";
 
@@ -64,10 +65,17 @@ const productsOf = (kind: string, rule: ApplyRule) => PRODUCTS.filter((p) => p.k
 
 const dateStep = (id: string, text: string, hint?: string, when?: Step["when"]): Step => ({ id, text, kind: "date", hint, when });
 
-/** 이 답(전세·월세·구입)에 맞는 날짜 흐름. 종류를 모르면 null */
-export function scheduleFor(main: Answers): Schedule | null {
+/**
+ * 이 답(전세·월세·구입)에 맞는 날짜 흐름. 종류를 모르면 null.
+ * live: 조건에 맞아 보이거나 확인이 필요한 상품 id. 있으면 그 대출 기준으로만 묻고 안내한다.
+ */
+export function scheduleFor(main: Answers, live?: ReadonlySet<string>): Schedule | null {
   const kind = main.kind;
   if (kind !== "jeonse" && kind !== "wolse" && kind !== "buy") return null;
+
+  const isLive = (id: string) => !live || live.has(id);
+  const rentLive = PRODUCTS.some((p) => p.kind === kind && p.applyRule === "rent" && isLive(p.id));
+  const endLive = kind === "wolse" && PRODUCTS.some((p) => p.applyRule === "contract-end" && isLive(p.id));
 
   const steps: Step[] = [];
   if (kind === "buy") {
@@ -83,6 +91,9 @@ export function scheduleFor(main: Answers): Schedule | null {
       },
       dateStep("registryDay", "소유권이전등기 접수일은 언제예요?", "등기 접수일을 기준으로 계산해요.", (a) => a.registry === "done"),
     );
+  } else if (!rentLive) {
+    // 주거안정월세대출만 남았으면 잔금·전입일은 묻지 않고 만기일만 묻는다
+    steps.push(dateStep("endDay", "임대차계약서에 적힌 만기일은 언제예요?", "주거안정월세대출은 임대차계약서 만기일 이내에 신청해요."));
   } else {
     steps.push(
       {
@@ -108,7 +119,7 @@ export function scheduleFor(main: Answers): Schedule | null {
       dateStep("moveIn", "전입신고(주민등록등본상 전입일)는 언제예요?", undefined, (a) => a.contractType === "new" && a.moveSame === "diff"),
       dateStep("renewDay", "계약갱신일은 언제예요?", "월세에서 전세로 전환했다면 전환일이에요.", (a) => a.contractType === "renew"),
     );
-    if (kind === "wolse") {
+    if (endLive) {
       steps.push(
         {
           id: "wantEnd",
@@ -129,7 +140,7 @@ export function scheduleFor(main: Answers): Schedule | null {
     yes: "네, 날짜로 볼게요",
     no: "괜찮아요",
     steps,
-    compute: (sa, today) => computeSchedule(kind, sa, today),
+    compute: (sa, today) => computeSchedule(kind, sa, today, live),
   };
 }
 
@@ -140,55 +151,58 @@ function row(p: P, date: string, today: number, line?: string): ScheduleItem {
   return { title: p.name, ...info, lines: line ? [line] : [], url: p.url };
 }
 
-export function computeSchedule(kind: "jeonse" | "wolse" | "buy", sa: Answers, today: number): ScheduleResult {
+export function computeSchedule(kind: "jeonse" | "wolse" | "buy", sa: Answers, today: number, live?: ReadonlySet<string>): ScheduleResult {
   const items: ScheduleItem[] = [];
   const notes: string[] = [];
   const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const pick = (ps: P[]) => ps.filter((p) => !live || live.has(p.id));
 
   if (kind === "buy") {
     const done = sa.registry === "done" && toDay(str(sa.registryDay)) !== null;
-    const ps = PRODUCTS.filter((p) => p.kind === "buy");
+    const ps = pick(PRODUCTS.filter((p) => p.kind === "buy"));
     if (done) {
       const deadline = buyDeadline(str(sa.registryDay))!;
       for (const p of ps) items.push(row(p, deadline, today));
-      notes.push(`소유권이전등기를 한 경우 이전등기 접수일(${str(sa.registryDay)})부터 ${WINDOW.buyAfterRegistryMonths}개월 이내까지 신청해요.`);
+      notes.push(`소유권이전등기를 한 경우 이전등기 접수일(${dateLabel(str(sa.registryDay))})부터 ${WINDOW.buyAfterRegistryMonths}개월 이내까지 신청해요.`);
       if (gone(deadline, today)) notes.push("이미 지난 날짜예요. 신청이 아직 가능한지 수탁은행에 문의해 보세요.");
     } else {
       for (const p of ps) items.push({ title: p.name, lines: ["소유권이전등기를 하기 전에 신청해요. 날짜로 정해진 마감은 없어요."], url: p.url });
       notes.push("소유권이전등기를 하기 전에 신청해야 해요. 이미 등기를 했다면 이전등기 접수일부터 날짜를 계산해 드려요.");
     }
-    notes.push("신생아 특례 디딤돌대출의 대환대출은 대출 신청 시기에 제한이 없어요.");
+    if (ps.some((p) => p.id === "newborn-buy")) notes.push("신생아 특례 디딤돌대출의 대환대출은 대출 신청 시기에 제한이 없어요.");
     return { items, notes };
   }
 
-  const rentPs = productsOf(kind, "rent");
-  if (sa.contractType === "renew") {
+  const rentPs = pick(productsOf(kind, "rent"));
+  if (rentPs.length && sa.contractType === "renew") {
     const renew = str(sa.renewDay);
     const deadline = renewDeadline(renew);
     if (deadline) {
       for (const p of rentPs) items.push(row(p, deadline, today));
-      notes.push(`계약갱신이면 계약갱신일(월세에서 전세로 전환했다면 전환일 ${renew})부터 ${WINDOW.renewMonths}개월 이내에 신청해요. 갱신은 기존 임대차계약 만기가 돌아와 체결한 계약을 원칙으로 해요.`);
+      notes.push(`계약을 갱신하는 경우에는 갱신일(월세에서 전세로 전환했다면 전환일) ${dateLabel(renew)}부터 ${WINDOW.renewMonths}개월 이내에 신청해요. 갱신은 기존 임대차계약 만기가 도래해 체결한 계약을 원칙으로 해요.`);
       if (gone(deadline, today)) notes.push("이미 지난 날짜예요. 신청이 아직 가능한지 수탁은행에 문의해 보세요.");
     }
-  } else {
+  } else if (rentPs.length) {
     const pay = str(sa.payDay);
     const move = sa.moveSame === "diff" && toDay(str(sa.moveIn)) !== null ? str(sa.moveIn) : pay;
     const d = rentDeadline(pay, move);
     if (d) {
       for (const p of rentPs) items.push(row(p, d.deadline, today));
-      const which = d.basis === "same" ? `잔금지급일과 전입일이 같은 날(${d.base})이라 그날` : d.basis === "pay" ? `잔금지급일(${d.base})이 전입일(${move})보다 빨라서 잔금지급일` : `전입일(${d.base})이 잔금지급일(${pay})보다 빨라서 전입일`;
+      const which = d.basis === "same" ? `잔금지급일과 전입일이 같은 날(${dateLabel(d.base)})이라 그날` : d.basis === "pay" ? `잔금지급일(${dateLabel(d.base)})이 전입일(${dateLabel(move)})보다 빨라서 잔금지급일` : `전입일(${dateLabel(d.base)})이 잔금지급일(${dateLabel(pay)})보다 빨라서 전입일`;
       notes.push(`${which}부터 ${WINDOW.rentMonths}개월 이내까지 신청해요. 임대차계약서상 잔금지급일과 주민등록등본상 전입일 중 빠른 날이 기준이에요.`);
       if (gone(d.deadline, today)) notes.push("이미 지난 날짜예요. 신청이 아직 가능한지 수탁은행에 문의해 보세요.");
     }
   }
 
   if (kind === "wolse") {
-    for (const p of productsOf("wolse", "contract-end")) {
+    const endPs = pick(productsOf("wolse", "contract-end"));
+    for (const p of endPs) {
       const end = str(sa.endDay);
-      if (sa.wantEnd === "yes" && toDay(end) !== null) items.push(row(p, end, today, "임대차계약서 만기일 이내에 신청해요."));
+      const asked = sa.wantEnd === "yes" || (sa.wantEnd === undefined && sa.endDay !== undefined);
+      if (asked && toDay(end) !== null) items.push(row(p, end, today, "임대차계약서 만기일 이내에 신청해요."));
       else items.push({ title: p.name, lines: ["임대차계약서 만기일 이내에 신청해요. 만기일을 넣으면 날짜로 보여 드려요."], url: p.url });
     }
-    notes.push("주거안정월세대출은 기금 대출과 별도로 담보부 보증(HF 월세자금보증)도 신청을 마쳐야 하고, 보증 신청 시기는 제한이 없어요.");
+    if (endPs.length) notes.push("주거안정월세대출은 기금 대출과 별도로 담보부 보증(HF 월세자금보증)도 신청을 마쳐야 하고, 보증 신청 시기는 제한이 없어요.");
   } else {
     notes.push("기금 전세자금 대출과 별도로 담보부 보증(HF, HUG 등)도 보증 신청 기한 안에 신청을 끝내야 해요.");
     if (sa.contractType === "renew") {

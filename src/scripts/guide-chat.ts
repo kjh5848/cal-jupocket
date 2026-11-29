@@ -16,13 +16,16 @@ import {
   STATUS_LABEL,
   UNHELPFUL_WHY,
   answerLabel,
+  clearDependents,
   formatManwon,
+  inputError,
   isComplete,
   matchBank,
   normalizeAnswer,
   pruneAnswers,
   sanitizeAnswers,
   sortResults,
+  stepHint,
   stepText,
   suggestBank,
   termsIn,
@@ -235,37 +238,80 @@ function mount(root: HTMLElement): void {
     const err = h("p", "gc-err");
     err.setAttribute("role", "alert");
     err.hidden = true;
+    const confirmBox = h("div", "gc-confirm");
+    confirmBox.setAttribute("role", "alert");
+    confirmBox.hidden = true;
     const go = h("button", "gc-go", "다음");
     go.type = "submit";
 
-    const digits = () => input.value.replace(/[^\d]/g, "");
+    /** 숫자만 있으면 정수(쉼표·공백은 허용), 아니면 null */
+    const parse = (): number | null => {
+      const t = input.value.replace(/[,\s]/g, "");
+      return /^\d+$/.test(t) ? Number(t) : null;
+    };
+    const showError = (msg: string) => {
+      err.textContent = msg;
+      err.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+    };
+    const clearError = () => {
+      err.hidden = true;
+      confirmBox.hidden = true;
+      input.removeAttribute("aria-invalid");
+    };
     const showPreview = () => {
-      const d = digits();
-      preview.textContent = d && step.format === "manwon" ? formatManwon(Number(d)) : "";
+      const n = parse();
+      preview.textContent = n !== null && step.format === "manwon" ? formatManwon(n) : "";
     };
     input.addEventListener("input", () => {
-      const d = digits();
-      input.value = d ? Number(d).toLocaleString("ko-KR") : "";
-      err.hidden = true;
-      input.removeAttribute("aria-invalid");
+      clearError();
+      const n = parse();
+      if (n !== null) {
+        // 숫자만 있으면 천 단위 쉼표를 넣어 읽기 쉽게
+        const shown = n.toLocaleString("ko-KR");
+        if (input.value !== shown) input.value = shown;
+      } else if (input.value.trim() !== "") {
+        // 글자·기호가 섞이면 버리지 않고 바로 이유를 말한다("3천"이 3만원으로 접수되는 일을 막는다)
+        const msg = inputError(step, input.value);
+        if (msg) showError(msg);
+      }
       showPreview();
     });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const v = normalizeAnswer(step, digits());
-      if (v === null) {
-        err.textContent = digits() ? "알맞은 숫자인지 확인해 주세요." : "숫자를 넣어 주세요.";
-        err.hidden = false;
-        input.setAttribute("aria-invalid", "true");
+      const msg = inputError(step, input.value);
+      if (msg) {
+        showError(msg);
         input.focus();
         return;
       }
-      onSubmit(step, v);
+      const n = parse()!;
+      if (step.confirmOver !== undefined && n > step.confirmOver) {
+        // 상식 밖으로 큰 값은 단위를 한 번 되묻는다 — 만원 단위라 "3,600,000"이 360억원이 되는 실수가 잦다
+        confirmBox.replaceChildren();
+        confirmBox.append(h("p", "gc-q", `만원 단위예요. ${formatManwon(n)}이 맞나요?`));
+        const row = h("div", "gc-opts gc-fb-row");
+        const yes = h("button", undefined, "네, 맞아요");
+        yes.type = "button";
+        yes.addEventListener("click", () => onSubmit(step, n));
+        const no = h("button", undefined, "다시 입력");
+        no.type = "button";
+        no.addEventListener("click", () => {
+          confirmBox.hidden = true;
+          input.focus();
+          input.select();
+        });
+        row.append(yes, no);
+        confirmBox.append(row);
+        confirmBox.hidden = false;
+        return;
+      }
+      onSubmit(step, n);
     });
     showPreview();
     const row = h("div", "gc-num-row");
     row.append(input, unit, go);
-    form.append(label, row, preview, err);
+    form.append(label, row, preview, err, confirmBox);
     return form;
   }
 
@@ -314,10 +360,11 @@ function mount(root: HTMLElement): void {
   function question(step: Step, active: boolean, store: Answers, flow: Flow, onSubmit: (s: Step, v: string | number) => void): void {
     const text = stepText(step, store);
     const kids: (Node | string)[] = [h("p", "gc-q", text)];
-    if (step.hint) kids.push(h("p", "gc-hint", step.hint));
+    const hint = stepHint(step, store);
+    if (hint) kids.push(h("p", "gc-hint", hint));
     if (active) kids.push(step.kind === "choice" ? choiceControls(step, store, onSubmit) : step.kind === "date" ? dateControls(step, store, onSubmit) : numberControls(step, store, onSubmit));
     if (active) {
-      const tb = termBox(`${text} ${step.hint ?? ""} ${(step.options ?? []).map((o) => `${o.label} ${o.hint ?? ""}`).join(" ")}`);
+      const tb = termBox(`${text} ${hint} ${(step.options ?? []).map((o) => `${o.label} ${o.hint ?? ""}`).join(" ")}`);
       if (tb) kids.push(tb);
     }
     if (active && editing && editing.flow === flow && editing.id === step.id) {
@@ -354,8 +401,11 @@ function mount(root: HTMLElement): void {
   }
 
   function submitMain(step: Step, value: string | number): void {
-    const changed = answers[step.id] !== value;
+    const prev = answers[step.id];
+    const changed = prev !== value;
     answers[step.id] = value;
+    // 이미 답한 질문을 고쳤으면, 그 답에 기대던 질문(예: 혼인 상태 → 소득)은 다시 묻는다
+    if (changed && prev !== undefined) answers = clearDependents(T, answers, step.id);
     answers = pruneAnswers(T, answers);
     editing = null;
     if (changed) sched = { stage: "idle", answers: {}, sent: false };
@@ -464,7 +514,7 @@ function mount(root: HTMLElement): void {
     const paint = () => {
       box.replaceChildren();
       if (state.v === "done") {
-        box.append(h("p", "gc-hint", "의견 고마워요. 글은 받지 않고, 서버로 보내지도 않아요."));
+        box.append(h("p", "gc-hint", "의견 고마워요. 적은 글은 받지 않고, 누른 버튼만 횟수로 세요."));
         return;
       }
       if (state.v === "why") {
@@ -591,6 +641,19 @@ function mount(root: HTMLElement): void {
     }
   }
 
+  /** 결과 아래에서 쓰는 처음부터 다시 */
+  function doReset(): void {
+    answers = {};
+    editing = null;
+    resume = null;
+    resultSent = false;
+    resultFb.v = "ask";
+    sched = { stage: "idle", answers: {}, sent: false };
+    clearSaved();
+    render(true);
+    root.scrollIntoView({ block: "start", behavior: reduceMotion() ? "auto" : "smooth" });
+  }
+
   function results(): void {
     const all = sortResults(T.evaluate(answers));
     const fit = all.filter((r) => r.status === "fit");
@@ -606,12 +669,46 @@ function mount(root: HTMLElement): void {
       p.append(link(T.empty.linkLabel, T.empty.url));
       head.push(p);
     }
+    // 내 답 요약 — 무엇을 넣고 본 결과인지 한눈에
+    const sum = T.summary?.(answers) ?? [];
+    if (sum.length) {
+      const box = h("div", "gc-summary");
+      box.append(h("p", "gc-card-sub", "내가 고른 답"));
+      const row = h("ul", "gc-sum-row");
+      for (const t of sum) row.append(h("li", "gc-sum-chip", t));
+      box.append(row);
+      head.push(box);
+    }
+    // 지금 할 일 — 맞아 보이거나 확인이 필요한 대출이 있을 때만
+    const todo = T.todo?.(answers, all) ?? [];
+    if (todo.length) {
+      const box = h("div", "gc-todo");
+      box.append(h("p", "gc-card-sub", "지금 할 일"));
+      const ol = h("ol", "gc-list");
+      for (const t of todo) ol.append(h("li", undefined, t));
+      box.append(ol);
+      head.push(box);
+    }
     const body = bot(...head);
     body.dataset.result = "1";
     body.tabIndex = -1;
 
     const wrap = h("div", "gc-results");
     for (const r of [...fit, ...check]) wrap.append(card(r));
+    // 맞아 보이는 것도 확인이 필요한 것도 없으면, 가장 가까운 대출과 벗어난 이유를 펼쳐서 보여 준다
+    if (!fit.length && !check.length) {
+      const n = T.nearest?.(answers, all);
+      if (n) {
+        const el = h("article", "gc-card gc-near");
+        const hd = h("div", "gc-card-head");
+        hd.append(h("span", "gc-badge", "가장 가까운 대출"), h("h3", "gc-card-name", n.name));
+        el.append(hd, h("p", "gc-card-sub", "벗어난 이유"));
+        const ul = h("ul", "gc-list");
+        for (const t of n.reasons) ul.append(h("li", undefined, t));
+        el.append(ul, h("p", undefined, n.tip));
+        wrap.append(el);
+      }
+    }
     if (out.length) {
       const d = h("details", "gc-out");
       d.append(h("summary", undefined, `이 조건은 벗어나는 대출 ${out.length}개 보기`));
@@ -619,6 +716,27 @@ function mount(root: HTMLElement): void {
       wrap.append(d);
     }
     log.append(wrap);
+
+    // 결과 바로 아래 — 글 질문 칸으로 가는 링크와 처음부터 다시(모바일에서는 결과까지 길어서 맨 위까지 올라가기 힘들다)
+    const actions = h("div", "gc-actions");
+    if (T.qa) {
+      const a = h("a", "gc-action", "궁금한 점을 글로 물어보기");
+      a.href = `#gc-qa-${T.id}`;
+      a.addEventListener("click", (ev) => {
+        const target = root.querySelector<HTMLElement>("[data-gc-qa]");
+        if (!target) return;
+        ev.preventDefault();
+        target.scrollIntoView({ block: "start", behavior: reduceMotion() ? "auto" : "smooth" });
+        target.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+      });
+      actions.append(a);
+    }
+    const again = h("button", "gc-action", "처음부터 다시");
+    again.type = "button";
+    again.addEventListener("click", doReset);
+    actions.append(again);
+    log.append(actions);
+
     log.append(feedbackWidget("r", resultFb));
     for (const s of T.after?.(answers) ?? []) log.append(sectionBox(s));
     scheduleSection();
@@ -665,16 +783,7 @@ function mount(root: HTMLElement): void {
     }
   }
 
-  resetBtn.addEventListener("click", () => {
-    answers = {};
-    editing = null;
-    resume = null;
-    resultSent = false;
-    resultFb.v = "ask";
-    sched = { stage: "idle", answers: {}, sent: false };
-    clearSaved();
-    render(true);
-  });
+  resetBtn.addEventListener("click", doReset);
 
   // ----- 글로 적은 질문 — 미리 확인해 둔 답(qa) -----
   const qa = T.qa;
@@ -713,7 +822,7 @@ function mount(root: HTMLElement): void {
     function showMiss(text: string): void {
       userIn(qaLog, text);
       const kids: (Node | string)[] = [h("p", "gc-q", "이 질문은 JU포켓이 확인한 자료에 아직 없어요.")];
-      const sug = suggestBank(text, qa!.answers, 3, 0.25, qa!.tags);
+      const sug = suggestBank(text, qa!.answers, 3, 0.25, qa!.tags, qa!.intents);
       if (sug.length) {
         kids.push(h("p", "gc-hint", "혹시 이런 질문인가요? 눌러 보세요."));
         const opts = h("div", "gc-opts");
@@ -763,7 +872,7 @@ function mount(root: HTMLElement): void {
         input.focus();
         return;
       }
-      const m = matchBank(text, qa.answers, qa.tags);
+      const m = matchBank(text, qa.answers, qa.tags, qa.intents);
       input.value = "";
       if (m) showAnswer({ ...m.entry, q: text });
       else showMiss(text);

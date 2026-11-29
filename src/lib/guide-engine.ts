@@ -24,7 +24,8 @@ export interface Step {
   /** 질문 문구. 앞 답에 따라 달라지면 함수 */
   text: string | ((a: Answers) => string);
   kind: "choice" | "number" | "date";
-  hint?: string;
+  /** 질문 밑에 작게 붙는 설명. 앞 답에 따라 달라지면 함수 */
+  hint?: string | ((a: Answers) => string);
   options?: Option[];
   /** number: 입력 칸 옆에 붙는 단위 글자("만원", "세") */
   unit?: string;
@@ -32,6 +33,8 @@ export interface Step {
   format?: "manwon" | "plain";
   min?: number;
   max?: number;
+  /** number: 이 값(단위 그대로)을 넘으면 "단위가 맞나요?" 하고 한 번 되묻는다(오타·단위 착각 방지). 규칙이 아니라 상식선이다 */
+  confirmOver?: number;
   /** 이 질문을 물을지. 없으면 항상 묻는다 */
   when?: (a: Answers) => boolean;
 }
@@ -55,6 +58,10 @@ export interface Result {
   reasons: string[];
   /** 상태와 상관없이 신청 전에 따로 확인할 조건(전용면적 등) */
   checks: string[];
+  /** out 일 때, 벗어난 이유 가운데 사용자가 바꿀 수 있는 것(보증금·월세·집값 등)을 바꾸는 방법. 바꿀 수 없는 이유는 reasons 에만 있다 */
+  fixes?: string[];
+  /** out 일 때 "얼마나 가까운가"(작을수록 가깝다). 바꿀 수 없는 이유가 적을수록 작고, 대상 구분(혼인·출산 등)에서 벗어난 결과는 없다 */
+  near?: number;
   figures: { label: string; value: string }[];
   notes: string[];
   url: string;
@@ -87,6 +94,15 @@ export interface BankEntry {
   a: string;
   product: string;
   source: string;
+  /**
+   * 핵심어. 질문에 이 낱말이 있으면 문장 겹침이 낮아도 후보로 올린다(구어체 짧은 질문용).
+   * "a+b" 는 둘 다 있어야 하고, "a|b" 는 어느 하나만 있어도 된다. 예: "신혼+전세", "백수|무직".
+   */
+  keys?: string[];
+  /** 이 답이 무엇을 말하는지(limit 한도 · rate 금리 · elig 대상). 질문의 말뜻과 다른 종류의 답은 고르지 않는다 */
+  kind?: string;
+  /** 질문에 이 낱말이 있으면 이 답은 고르지 않는다(비슷해 보이지만 다른 제도를 물을 때) */
+  not?: string[];
 }
 
 export interface QaConfig {
@@ -101,6 +117,8 @@ export interface QaConfig {
    * "청년 버팀목 한도"에 일반 버팀목 답이 나가는 일을 막는다(2026-11-30 화면 확인에서 실제로 나갔다).
    */
   tags?: string[];
+  /** 질문의 말뜻을 읽는 낱말(종류 → 낱말들). 질문에 한도 낱말이 있으면 대상(elig) 답이 아니라 한도(limit) 답만 본다 */
+  intents?: Record<string, string[]>;
   answers: BankEntry[];
 }
 
@@ -148,6 +166,16 @@ export interface Topic {
   schedule?(answers: Answers): Schedule | null;
   /** "조건에 맞아 보이는 결과가 없을 때" 안내 */
   empty: { text: string; linkLabel: string; url: string };
+  /** 첫 화면에 한 줄로 알리는 말(질문 수·걸리는 시간) */
+  intro?: string;
+  /** 앞 질문의 답이 바뀌면 다시 물어야 하는 질문들 { 바뀐 질문 id: [지울 질문 id] } */
+  dependents?: Record<string, string[]>;
+  /** 결과 맨 위에 보일 "내 답 요약" 줄들 */
+  summary?(answers: Answers): string[];
+  /** 결과 맨 위에 보일 "지금 할 일". 맞아 보이거나 확인이 필요한 결과가 있을 때만 쓴다 */
+  todo?(answers: Answers, results: Result[]): string[];
+  /** 맞아 보이거나 확인이 필요한 결과가 하나도 없을 때, 가장 가까운 결과와 바꿀 수 있는 조건 */
+  nearest?(answers: Answers, results: Result[]): { name: string; reasons: string[]; tip: string } | null;
 }
 
 /** 지금 물어야 하는 질문들(when 통과) — 순서는 steps 순서 */
@@ -168,6 +196,10 @@ export function stepText(step: Step, answers: Answers): string {
   return typeof step.text === "function" ? step.text(answers) : step.text;
 }
 
+export function stepHint(step: Step, answers: Answers): string {
+  return typeof step.hint === "function" ? step.hint(answers) : (step.hint ?? "");
+}
+
 /** 이 값이 질문에 맞는 답인지. 맞으면 정리한 값, 아니면 null */
 export function normalizeAnswer(step: Step, raw: unknown): AnswerValue | null {
   if (step.kind === "choice") {
@@ -182,6 +214,36 @@ export function normalizeAnswer(step: Step, raw: unknown): AnswerValue | null {
   if (step.min !== undefined && n < step.min) return null;
   if (step.max !== undefined && n > step.max) return null;
   return n;
+}
+
+/**
+ * 숫자 입력 칸의 글이 왜 안 되는지. 되면 null. 숫자가 아닌 글자("3천", "-5")는 읽지 않고 이유를 말한다 —
+ * 버리고 숫자만 받으면 "3천"이 3만원이 된다.
+ */
+export function inputError(step: Step, raw: string): string | null {
+  const t = raw.trim();
+  if (!t) return "숫자를 넣어 주세요.";
+  if (/[^\d,\s]/.test(t)) {
+    return step.format === "manwon" ? "숫자만 넣을 수 있어요. 글자나 기호 없이 만원 단위 숫자로 적어 주세요. 예: 3천만원이면 3000" : "숫자만 넣을 수 있어요. 글자나 기호는 빼 주세요.";
+  }
+  const n = Number(t.replace(/[,\s]/g, ""));
+  if (!Number.isInteger(n)) return "알맞은 숫자인지 확인해 주세요.";
+  const show = (v: number) => (step.format === "manwon" ? formatManwon(v) : `${v.toLocaleString("ko-KR")}${step.unit ?? ""}`);
+  if (step.min !== undefined && n < step.min) return `${show(step.min)} 이상으로 넣어 주세요.`;
+  if (step.max !== undefined && n > step.max) return `${show(step.max)} 이하로 넣어 주세요.`;
+  return null;
+}
+
+/**
+ * id 질문의 답이 바뀌었을 때, 다시 물어야 하는 질문(topic.dependents)의 답을 지운다.
+ * 예: 혼인 상태를 미혼으로 고치면 "부부 합산" 소득이 본인 소득으로 그대로 남지 않게 소득을 다시 묻는다.
+ */
+export function clearDependents(topic: Pick<Topic, "dependents">, answers: Answers, id: string): Answers {
+  const drop = topic.dependents?.[id] ?? [];
+  if (!drop.length) return answers;
+  const out: Answers = {};
+  for (const [k, v] of Object.entries(answers)) if (!drop.includes(k)) out[k] = v;
+  return out;
 }
 
 /** 지금 묻지 않는 질문의 답을 지운다(앞 답이 바뀌어 질문이 사라졌을 때) */
@@ -255,7 +317,8 @@ export function dateLabel(s: string): string {
 /** 날짜 하나를 날짜·요일·D-day 로. today 는 date-calc 일련번호 */
 export function dayInfo(n: number, today: number): { date: string; dateText: string; dday: string } {
   const date = fromDay(n);
-  return { date, dateText: dateLabel(date), dday: dday(n, today) };
+  // 지난 날짜는 "D+90" 대신 "90일 지남" — 뜻이 바로 읽힌다
+  return { date, dateText: dateLabel(date), dday: n < today ? `${today - n}일 지남` : dday(n, today) };
 }
 
 // ---------- 글로 적은 질문 매칭 ----------
@@ -295,28 +358,135 @@ export function narrowBank<T extends Pick<BankEntry, "q" | "alt">>(text: string,
   return entries.filter((e) => need.every((t) => e.q.includes(t) || e.alt.some((v) => v.includes(t))));
 }
 
-/** 질문 글에 가장 가까운 답. 애매하면(점수가 낮거나 1·2등이 비슷하면) 고르지 않고 null — 엉뚱한 답보다 '모르겠다'가 낫다 */
-export function matchBank<T extends Pick<BankEntry, "id" | "q" | "alt">>(text: string, all: T[], tags: string[] = []): { entry: T; score: number } | null {
+/** 질문에서 말뜻(한도·금리·대상 등)을 읽는다. 낱말이 하나도 없으면 빈 집합 */
+export function intentsIn(text: string, intents: Record<string, string[]> = {}): Set<string> {
+  const t = norm(text);
+  const out = new Set<string>();
+  for (const [kind, words] of Object.entries(intents)) if (words.some((w) => norm(w) && t.includes(norm(w)))) out.add(kind);
+  return out;
+}
+
+/** 핵심어가 질문에 몇 겹으로 걸리는지. 0 이면 안 걸림. "a+b" 는 2, "a|b" 는 1 */
+export function keyStrength(text: string, keys: string[] = []): number {
+  const t = norm(text);
+  let best = 0;
+  for (const key of keys) {
+    const parts = key.split("+");
+    if (parts.every((p) => p.split("|").some((w) => t.includes(norm(w))))) best = Math.max(best, parts.length);
+  }
+  return best;
+}
+
+// 구어체 정리 — 끝말(어미)·조사·군말을 떼고 같은 낱말끼리 겹침을 본다. 낱말이 같은데 말끝이 달라 점수가 깎이는 것을 줄인다
+const FILLER = new Set(["혹시", "그냥", "좀", "너무", "정말", "진짜", "제가", "저는", "저도", "근데", "그런데", "그리고", "아", "음"]);
+const ENDING = /(이라도|이라고|인데요|인데|한데요|한데|는데요|는데|이라면|이면|해도|하면|하는|하나요|해요|돼요|되나요|될까요|됩니까|있나요|인가요|일까요|할까요|있어요|어요|나요|까요|예요|이에요|세요|습니까|니까)$/;
+const PARTICLE = /(으로|에서|에게|한테|까지|부터|이랑|이나|이|가|은|는|을|를|도|에|로|와|과|만|의)$/;
+export function coreText(s: string): string {
+  return s
+    .replace(/[?!.,~]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((tok) => {
+      let x = tok;
+      if (x.length > 2) x = x.replace(ENDING, "");
+      if (x.length > 2) x = x.replace(PARTICLE, "");
+      return x;
+    })
+    .filter((x) => x && !FILLER.has(x))
+    .join("");
+}
+
+/** 이 질문과 한 답의 비슷한 정도(0~1) — 원문 그대로 겹침과 구어체 정리 뒤 겹침 가운데 높은 쪽 */
+function scoreEntry(q: string, qCore: string, e: Pick<BankEntry, "q" | "alt">): number {
+  let best = 0;
+  for (const v of [e.q, ...e.alt]) best = Math.max(best, similarity(q, v), similarity(qCore, coreText(v)));
+  return best;
+}
+
+const isCommon = (e: object) => {
+  const p = (e as { product?: string }).product;
+  return p === undefined || p === "common";
+};
+
+/**
+ * 대상(tags)과 말뜻(intents)으로 후보를 좁힌다. loose 는 공통 답(product 가 common)에 한해 대상 낱말(tags)로 좁히지 않은 후보 — 핵심어가 걸린 공통 답은 대상 낱말이 질문에 없어도 볼 수 있게 한다
+ * (예: "프리랜서도 월세 대출 가능한가요"의 프리랜서 답에는 "월세"라는 낱말이 없다).
+ * not: 이 낱말이 질문에 있으면 그 답은 후보에서 뺀다(예: "청년월세지원"을 청년 보증부월세 답으로 잘못 잇지 않게).
+ */
+function candidates<T extends Pick<BankEntry, "q" | "alt" | "kind" | "not"> & { product?: string }>(q: string, all: T[], tags: string[], intents?: Record<string, string[]>) {
+  const nq = norm(q);
+  const tagged = tags.some((t) => q.includes(t));
+  const want = intentsIn(q, intents);
+  const keep = (e: T) => !e.not?.some((w) => nq.includes(norm(w))) && (!want.size || !e.kind || want.has(e.kind));
+  const entries = narrowBank(q, all, tags).filter(keep);
+  // 특정 상품 전용 답(product 가 common 이 아닌 것)은 대상 낱말을 지켜야 한다("신혼 버팀목 한도"에 일반 버팀목 한도 답이 핵심어만으로 나가면 안 된다). 공통 답만 대상 낱말과 상관없이 핵심어로 찾는다
+  const narrowed = new Set(entries);
+  const loose = all.filter((e) => keep(e) && (narrowed.has(e) || isCommon(e)));
+  return { entries, loose, want, tagged };
+}
+
+/** 대상 낱말과 말뜻이 둘 다 있는 질문은 이 점수부터 고른다(MIN_SCORE 보다 낮다 — 둘이 이미 후보를 좁혔으므로) */
+export const ASSIST_SCORE = 0.35;
+/**
+ * 핵심어가 걸린 답과 문장 겹침 1등이 다를 때, 1등이 핵심어 답보다 이만큼 이상 앞서면 고르지 않는다(1등이 더 가깝다는 뜻이라 핵심어 답을 우기지 않는다).
+ * 이보다 차이가 작으면 말투 차이로 보고 핵심어 답을 고른다.
+ */
+export const KEY_GAP = 0.15;
+/** 이 점수 이상이면 거의 같은 문장으로 보고 핵심어가 달라도 1등을 믿는다 */
+export const NEAR_EXACT = 0.7;
+
+/**
+ * 질문 글에 가장 가까운 답. 애매하면(점수가 낮거나 1·2등이 비슷하면) 고르지 않고 null — 엉뚱한 답보다 '모르겠다'가 낫다.
+ * 순서: 1) 문장 겹침이 충분하면 고른다 2) 대상 낱말+말뜻이 있고 겹침이 어느 정도면 고른다 3) 핵심어가 한 답에만 걸리면 고른다.
+ */
+export function matchBank<T extends Pick<BankEntry, "id" | "q" | "alt" | "keys" | "kind" | "not">>(text: string, all: T[], tags: string[] = [], intents?: Record<string, string[]>): { entry: T; score: number } | null {
   const q = text.trim();
   if (q.length < 4) return null;
-  const entries = narrowBank(q, all, tags);
-  const ranked = entries.map((e) => ({ e, s: Math.max(similarity(q, e.q), ...e.alt.map((v) => similarity(q, v))) })).sort((a, b) => b.s - a.s);
+  const { entries, loose, want, tagged } = candidates(q, all, tags, intents);
+  const qCore = coreText(q);
+  const scored = entries.map((e) => ({ e, s: scoreEntry(q, qCore, e), k: keyStrength(q, e.keys) }));
+  // 대상 낱말이 없는 질문은 특정 상품 전용 답을 문장 틀만 닮았다고 고르지 않는다 — 핵심어가 걸리거나 거의 같은 문장일 때만 남긴다
+  const ranked = scored.filter((x) => tagged || x.k > 0 || x.s >= NEAR_EXACT || isCommon(x.e)).sort((a, b) => b.s - a.s);
+  // 핵심어 후보 — 대상 낱말로 좁히기 전 후보에서도 찾는다
+  const hits = loose
+    .map((e) => ({ e, s: scoreEntry(q, qCore, e), k: keyStrength(q, e.keys) }))
+    .filter((x) => x.k > 0)
+    .sort((a, b) => b.k - a.k || b.s - a.s);
   const [first, second] = ranked;
-  if (!first) return null;
-  if (first.s >= MIN_SCORE && (!second || first.s - second.s >= MIN_MARGIN)) return { entry: first.e, score: first.s };
+  const clear = !second || (first !== undefined && first.s - second.s >= MIN_MARGIN - 1e-9);
+  // 1등 문장에는 핵심어가 안 걸렸는데 다른 답에는 걸렸다면, 1등이 거의 같은 문장이 아닌 한 "물음 틀"만 닮은 것으로 보고 핵심어 쪽을 먼저 따진다
+  const vetoed = first !== undefined && first.k === 0 && hits.length > 0 && first.s < NEAR_EXACT;
+  if (first && !vetoed && first.s >= MIN_SCORE && clear) return { entry: first.e, score: first.s };
+  if (first && !vetoed && tagged && want.size && first.e.kind && first.s >= ASSIST_SCORE) {
+    // 말뜻이 같은 종류의 이웃 답과는 MIN_MARGIN, 종류가 없는 이웃 답과는 그 절반만큼만 앞서면 된다(종류가 맞는다는 근거가 하나 더 있다)
+    const rest = ranked.slice(1);
+    const kinded = rest.find((x) => x.e.kind);
+    const neutral = rest.find((x) => !x.e.kind);
+    if ((!kinded || first.s - kinded.s >= MIN_MARGIN - 1e-9) && (!neutral || first.s - neutral.s >= MIN_MARGIN / 2 - 1e-9)) return { entry: first.e, score: first.s };
+  }
+  const [best, next] = hits;
+  if (best) {
+    const alone = !next || best.k > next.k || best.s - next.s >= MIN_MARGIN - 1e-9;
+    const conflict = first !== undefined && first.e.id !== best.e.id && first.s - best.s >= KEY_GAP;
+    if (alone && !conflict) return { entry: best.e, score: Math.max(best.s, 0.05) };
+  }
   return null;
 }
 
 /** 자신 있게 고르지는 못해도 비슷한 질문이 있으면 "혹시 이런 질문인가요?" 로 보여 줄 후보(점수 순). 고르는 것은 사용자다 */
-export function suggestBank<T extends Pick<BankEntry, "id" | "q" | "alt">>(text: string, all: T[], limit = 3, min = 0.25, tags: string[] = []): { entry: T; score: number }[] {
+export function suggestBank<T extends Pick<BankEntry, "id" | "q" | "alt" | "keys" | "kind" | "not">>(text: string, all: T[], limit = 3, min = 0.25, tags: string[] = [], intents?: Record<string, string[]>): { entry: T; score: number }[] {
   const q = text.trim();
   if (q.length < 3) return [];
-  return narrowBank(q, all, tags)
-    .map((e) => ({ entry: e, score: Math.max(similarity(q, e.q), ...e.alt.map((v) => similarity(q, v))) }))
-    .filter((x) => x.score >= min)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+  const { entries } = candidates(q, all, tags, intents);
+  const qCore = coreText(q);
+  return entries
+    .map((e) => ({ entry: e, score: scoreEntry(q, qCore, e), k: keyStrength(q, e.keys) }))
+    .filter((x) => x.score >= min || (x.k > 0 && x.score >= 0.1))
+    .sort((a, b) => b.k - a.k || b.score - a.score)
+    .slice(0, limit)
+    .map(({ entry, score }) => ({ entry, score }));
 }
+
 
 // ---------- 용어 ----------
 
