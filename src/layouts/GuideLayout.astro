@@ -18,6 +18,7 @@ import TrackLinks from "../components/TrackLinks.astro";
 import AdSenseHead from "../components/AdSenseHead.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import InstallApp from "../components/InstallApp.astro";
+import StickyCta from "../components/StickyCta.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import Disclaimer from "../components/Disclaimer.astro";
 import CalcCta from "../components/CalcCta.astro";
@@ -122,6 +123,7 @@ const faqLd = faq?.length
       </article>
     </main>
     <SiteFooter />
+    <StickyCta path={path} />
       <TrackLinks />
     <script src="../scripts/calc-ui.ts"></script>
   </body>
