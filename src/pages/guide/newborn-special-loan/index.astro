@@ -1,0 +1,115 @@
+---
+/**
+ * "신생아 특례대출 조건" — 신생아 특례 버팀목(전세)·디딤돌(구입)의 대상·소득·한도·금리 범위·특례금리 기간.
+ * (신생아 특례대출 소득기준·특례금리 기간·혼인신고 안 한 경우·신생아 특례 버팀목 한도·신생아 특례 디딤돌 조건도 이 글)
+ * 숫자: rates/housing-loans-2026.json(신생아 두 상품) + rates/housing-loan-guides-2026.json(특례금리 기간 등). 본문에 손으로 적지 않는다.
+ * 근거: 주택도시기금 기금포털 대출안내 FP05021401(전세)·FP05030801(구입)과 자주하는 질문(2026-11-30 확인).
+ * 쓰지 않은 것: 소득 구간·보증금별 금리표(원문이 그림), 특례금리 종료 뒤 구체 금리, 대환대출 조건, 우대금리 세부.
+ */
+import GuideLayout from "../../../layouts/GuideLayout.astro";
+import AnswerBox from "../../../components/AnswerBox.astro";
+import AdSlot from "../../../components/AdSlot.astro";
+import GuideEntry from "../../../components/GuideEntry.astro";
+import HousingLoanSourceNote from "../../../components/HousingLoanSourceNote.astro";
+import HousingLoanRelated from "../../../components/HousingLoanRelated.astro";
+import rates from "../../../rates/housing-loan-guides-2026.json";
+import { P, m, pp, rateRange, region, guides, PAGES, ASSET, WIN, LTV, kdate } from "../../../lib/housing-loan-guides";
+
+const J = P("newborn-jeonse");
+const B = P("newborn-buy");
+const W = P("newlywed-jeonse");
+const N = guides.newborn;
+
+// 제목·설명은 RSS·사이트맵 메타가 문자열로 읽는다(guide-meta.ts). 숫자는 housing-loan-guides.test.ts 가 JSON 과 대조한다.
+const title = "신생아 특례대출 조건 — 소득 1억3천만원(맞벌이 2억원), 출산 2년 안, 버팀목 한도 2억4천만원·디딤돌 4억원";
+const description =
+  "신생아 특례대출 조건을 기금포털 원문으로 정리했습니다. 대출 접수일 2년 안 출산, 부부합산 소득 1억3천만원(맞벌이 2억원), 전세·구입 한도와 금리 범위, 특례금리 기간까지 한 번에 봅니다.";
+
+const ANSWER = `신생아 특례대출은 대출 접수일 기준 ${N.withinYears}년 안에 출산(입양)한 무주택 세대주가 대상입니다. 부부합산 소득은 ${m(J.income.max)} 이하(맞벌이는 합산 ${m(J.income.dualMax)} 이하), 한도는 전세 ${m(J.limit.capital)}, 구입 ${m(B.limit.capital)}까지입니다.`;
+
+const QA = [
+  {
+    q: "신생아 특례대출 소득 기준은 얼마인가요?",
+    a: `부부합산 연 총소득 ${m(J.income.max)} 이하입니다. 부부가 모두 소득이 있으면 각자 ${m(J.income.dualEachMax!)} 이하이면서 합산 ${m(J.income.dualMax!)} 이하여야 합니다. 소득은 지금 다니는 직장이나 사업을 기준으로, 세전 금액으로 봅니다.`,
+  },
+  {
+    q: "신생아 특례대출은 아이가 태어난 지 얼마까지 신청할 수 있나요?",
+    a: `대출 접수일 기준 ${N.withinYears}년 안에 출산(입양)한 가구가 대상입니다. ${kdate(N.birthSince)} 이후 태어난 아이부터 해당하고, 임신 중인 태아는 포함하지 않습니다. 입양은 접수일 기준 만 ${N.adoptUnderAge}세 미만이어야 합니다.`,
+  },
+  {
+    q: "신생아 특례 버팀목과 디딤돌 한도는 얼마인가요?",
+    a: `전세(버팀목)는 호당 ${m(J.limit.capital)} 안에서 전세금의 ${J.ratioPct}% 이내입니다. 구입(디딤돌)은 ${m(B.limit.capital)} 안에서 담보인정비율 ${LTV.base}%(생애최초 ${LTV.firstHome}%), 소득 대비 상환비율 ${N.buyDtiPct}% 안입니다. 각각 작은 금액으로 정해집니다.`,
+  },
+  {
+    q: "신생아 특례대출 금리와 특례금리 기간은 어떻게 되나요?",
+    a: `금리는 전세 ${rateRange(J)}, 구입 ${rateRange(B)}이고 소득 구간 등으로 정해집니다. 특례금리는 전세 기본 ${N.jeonseSpecialYears}년, 구입 기본 ${N.buySpecialYears}년이며 추가 출산 자녀가 있으면 1명당 같은 기간이 늘어 최장 ${N.jeonseSpecialMaxYears}년, ${N.buySpecialMaxYears}년입니다.`,
+  },
+  {
+    q: "혼인신고를 안 했는데 신생아 특례대출을 받을 수 있나요?",
+    a: `혼인신고 없이 출산한 경우도 대상입니다. 이때는 신생아 가족관계증명서에 올라 있는 부모를 기준으로 소득·순자산·중복대출을 따집니다. 같은 신생아로는 혼인신고를 하지 않은 차주도 중복해서 받을 수 없고, 은행 영업점을 직접 찾아가 신청해야 합니다.`,
+  },
+];
+---
+
+<GuideLayout title={title} description={description} updated={rates.verifiedOn} faq={QA}>
+  <h1>{title}</h1>
+  <AnswerBox text={ANSWER} />
+  <HousingLoanSourceNote
+    sources={[
+      { label: "신생아 특례 버팀목대출", href: PAGES.newbornJeonse },
+      { label: "신생아 특례 디딤돌대출", href: PAGES.newbornBuy },
+    ]}
+  />
+
+  <h2>신생아 특례 버팀목과 디딤돌, 조건 비교표</h2>
+  <p>신생아 특례대출은 상품이 둘로 나뉩니다. 전세로 들어가는 집에는 버팀목, 집을 사는 데는 디딤돌이고 자격 조건은 거의 같습니다.</p>
+  <table>
+    <thead><tr><th>항목</th><th>신생아 특례 버팀목(전세)</th><th>신생아 특례 디딤돌(구입)</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">대상</th><td colspan="2">대출 접수일 기준 {N.withinYears}년 안에 출산(입양)한 무주택 세대주</td></tr>
+      <tr><th scope="row">부부합산 소득</th><td>{m(J.income.max)} 이하, 맞벌이는 합산 {m(J.income.dualMax!)} 이하</td><td>{m(B.income.max)} 이하, 맞벌이는 합산 {m(B.income.dualMax!)} 이하</td></tr>
+      <tr><th scope="row">순자산</th><td>{m(ASSET.rent)} 이하</td><td>{m(ASSET.buy)} 이하</td></tr>
+      <tr><th scope="row">집</th><td>보증금 {region(J.depositMax!)} 이하, 전용 {J.areaMax}㎡ 이하</td><td>집값(담보주택 평가액) {m(B.priceMax!)} 이하, 전용 {B.areaMax}㎡ 이하</td></tr>
+      <tr><th scope="row">한도</th><td>{m(J.limit!.capital)} 이내, 전세금의 {J.ratioPct}% 이내</td><td>{m(B.limit!.capital)} 이내, 담보인정비율·소득 대비 상환비율 안</td></tr>
+      <tr><th scope="row">금리</th><td>{rateRange(J)}</td><td>{rateRange(B)}</td></tr>
+      <tr><th scope="row">기간</th><td>{J.term}</td><td>{B.term}</td></tr>
+    </tbody>
+  </table>
+  <p>두 상품 모두 지방 소재 주택이면 금리가 {pp(J.localRateCutPct!)} 낮아지고, 원문은 소득 구간과 보증금(구입은 대출 기간)별 금리표를 그림으로 싣고 있어 이 글은 범위만 옮겼습니다.</p>
+
+  <GuideEntry topicId="housing-loans" />
+
+  <h2>{QA[0].q}</h2>
+  <p class="qa-lead">{QA[0].a}</p>
+  <p>맞벌이 기준은 합산 {m(J.income.dualMax!)}만 보고 판단하기 쉽습니다. 원문은 부부 각 한 사람의 소득이 {m(J.income.dualEachMax!)} 이하라는 조건을 함께 답니다. 한 사람이 {m(J.income.dualEachMax!)}을 넘으면 합산이 {m(J.income.dualMax!)} 이하여도 이 기준은 맞지 않습니다. 한 사람만 소득이 있다면 부부합산 {m(J.income.max)} 이하 기준입니다.</p>
+
+  <h2>{QA[1].q}</h2>
+  <p class="qa-lead">{QA[1].a}</p>
+  <p>구입(디딤돌)은 예외가 하나 있습니다. 신생아 특별공급이나 우선공급에 당첨된 사람은 대출 접수일 현재 자녀가 만 2세를 넘어도 신청할 수 있습니다.</p>
+
+  <AdSlot />
+
+  <h2>{QA[2].q}</h2>
+  <p class="qa-lead">{QA[2].a}</p>
+  <p>보증금 상한과 한도는 다른 숫자입니다. 전세 보증금이 {region(J.depositMax!)} 이하여야 신청할 수 있다는 것이 상한이고, 실제로 빌리는 금액은 {m(J.limit!.capital)}과 전세금의 {J.ratioPct}% 중 작은 쪽입니다. 보증금 {m(J.depositMax!.other)}짜리 집이어도 전세금의 {J.ratioPct}%가 {m(J.limit!.capital)}보다 크면 한도는 {m(J.limit!.capital)}에서 멈춥니다. HUG나 HF 같은 보증기관의 보증 규정에 따른 한도도 따로 있습니다.</p>
+  <p>{kdate(N.limitBeforeCutoff.cutoff)} 이전에 계약한 건에는 이전 한도가 그대로 적용됩니다. 전세는 {m(N.limitBeforeCutoff.jeonse)}, 구입은 {m(N.limitBeforeCutoff.buy)}입니다.</p>
+
+  <h2>{QA[3].q}</h2>
+  <p class="qa-lead">{QA[3].a}</p>
+  <p>특례금리가 끝나면 대출을 신청할 때 산정한 부부합산 소득에 따라 다른 금리가 붙습니다. 소득이 {m(W.income.max)} 이하였다면 신혼부부 대출 수준이 되도록 가산금리가 더해지고, 그보다 많았다면 한국은행·은행연합회가 고시하는 전세자금대출 금리 중 작은 값이 기준이 됩니다. 우대금리로는 추가 출산 자녀 1명당 연 {pp(N.prefExtraChildPctP)}, 출생 후 {N.withinYears}년을 넘긴 미성년 자녀 1명당 연 {pp(N.prefOlderMinorPctP)} 등이 있고, 우대금리 적용 상한은 {pp(N.prefCapPctP)}입니다. 최종 우대는 은행의 서류 심사로 정해집니다.</p>
+
+  <h2>{QA[4].q}</h2>
+  <p class="qa-lead">{QA[4].a}</p>
+
+  <h2>신청하기 전에 확인할 것</h2>
+  <ol>
+    <li>전세는 임대차계약을 맺고 보증금의 {guides.rent.depositPaidPct}% 이상을 낸 뒤에 신청합니다. 신청 기한은 잔금일과 전입일 중 빠른 날부터 {WIN.rentMonths}개월입니다.</li>
+    <li>구입은 소유권이전등기를 하기 전에 신청합니다. 이미 등기했다면 이전등기 접수일부터 {WIN.buyAfterRegistryMonths}개월 안에 해야 합니다.</li>
+    <li>세대원 모두 무주택이어야 하고, 이미 주택도시기금 대출이나 은행 전세·주택담보대출을 쓰고 있으면 중복해서 받을 수 없습니다.</li>
+    <li>전세대출은 대출과 별도로 HUG나 HF의 보증도 기한 안에 신청해야 합니다.</li>
+  </ol>
+  <p>전세 쪽 서류 목록과 신청 순서, 기한 계산은 <a href="/guide/beotimmok-apply-deadline/">버팀목 대출 신청기간과 서류</a>에, 구입 쪽 서류와 순서는 <a href="/guide/didimdol-loan-conditions/">디딤돌대출 조건</a>의 신청 순서와 서류 절에 정리해 두었습니다. 신혼부부로 신청한다면 <a href="/guide/newlywed-jeonse-loan/">신혼부부 전세대출 조건</a>도 같은 방식으로 정리했습니다.</p>
+  <p>전세 신청이라면 계약일과 잔금일을 넣어 날짜를 뽑는 <a href="/guide/hug-jeonse-checklist/">HUG 전세대출 체크리스트</a>가 있습니다.</p>
+
+  <HousingLoanRelated slug="newborn-special-loan" />
+</GuideLayout>

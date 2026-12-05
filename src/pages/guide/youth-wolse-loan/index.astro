@@ -1,0 +1,127 @@
+---
+/**
+ * "청년 월세 대출 두 가지" — 청년전용 보증부월세대출과 주거안정월세대출의 대상·집 조건·한도·금리·기간·신청 기한 비교.
+ * (청년월세대출·청년 월세보증금대출·청년 전월세대출·주거안정월세대출 조건·우대형 일반형도 이 글)
+ * 숫자: rates/housing-loans-2026.json(youth-wolse·stable-wolse) + rates/housing-loan-guides-2026.json(사회초년생 기준 등). 본문에 손으로 적지 않는다.
+ * 근거: 기금포털 청년전용 보증부월세대출 FP05020701, 주거안정월세대출 FP05020201 대출안내, 자주하는 질문(2026-11-30 확인).
+ * 쓰지 않은 것: 지자체의 청년월세 지원 사업(대출이 아님), 보증금 대출의 임차중도금 대출, 월세금 대출 금리 20만원의 기준 기간(원문에 풀이 없음), 은행별 우대 서류.
+ */
+import GuideLayout from "../../../layouts/GuideLayout.astro";
+import AnswerBox from "../../../components/AnswerBox.astro";
+import AdSlot from "../../../components/AdSlot.astro";
+import GuideEntry from "../../../components/GuideEntry.astro";
+import HousingLoanSourceNote from "../../../components/HousingLoanSourceNote.astro";
+import HousingLoanRelated from "../../../components/HousingLoanRelated.astro";
+import rates from "../../../rates/housing-loan-guides-2026.json";
+import { P, m, yr, rateRange, guides, PAGES, ASSET, WIN, RURAL } from "../../../lib/housing-loan-guides";
+
+const Y = P("youth-wolse");
+const S = P("stable-wolse");
+const YR = Y.rentLoan!;
+const SR = S.rentLoan!;
+const PRE = S.preferred!;
+const SW = guides.stableWolse;
+const YW = guides.youthWolse;
+const H = guides.household;
+const ruralS = RURAL.products.includes("stable-wolse") ? RURAL.area : S.areaMax;
+
+// 제목·설명은 RSS·사이트맵 메타가 문자열로 읽는다(guide-meta.ts). 숫자는 housing-loan-guides.test.ts 가 JSON 과 대조한다.
+const title = "청년 월세 대출 두 가지 — 청년전용 보증부월세대출과 주거안정월세대출의 대상·한도·금리 비교";
+const description =
+  "청년 월세 대출 두 가지를 기금포털 원문으로 비교했습니다. 청년전용 보증부월세대출은 보증금 대출 4,500만원과 월세금 1,200만원, 주거안정월세대출은 월세금 1,440만원까지. 대상·집 조건·금리·기간을 봅니다.";
+
+const ANSWER = `주택도시기금의 월세 대출은 두 가지입니다. 청년전용 보증부월세대출은 만 ${Y.requires.ageMin}세~${Y.requires.ageMax}세 단독세대주가 보증금 ${m(Y.limit!.capital)}과 월세금 ${m(YR.max)}까지, 주거안정월세대출은 월세금만 ${m(SR.max)}까지 빌립니다.`;
+
+const QA = [
+  {
+    q: "청년 월세 대출에는 어떤 종류가 있나요?",
+    a: `주택도시기금의 월세 대출은 청년전용 보증부월세대출과 주거안정월세대출 두 가지입니다. 앞의 것은 만 ${Y.requires.ageMin}세 이상 ${Y.requires.ageMax}세 이하 단독세대주가 보증금과 월세를 함께 빌리고, 뒤의 것은 성년 세대주가 월세금만 빌립니다.`,
+  },
+  {
+    q: "청년전용 보증부월세대출 대상과 집 조건은 어떻게 되나요?",
+    a: `만 ${Y.requires.ageMin}세 이상 ${Y.requires.ageMax}세 이하 무주택 단독세대주(예비 세대주 포함)로 부부합산 연소득 ${m(Y.income.max)} 이하, 순자산 ${m(ASSET.rent)} 이하가 대상입니다. 집은 전용 ${Y.areaMax}㎡ 이하이고 보증금 ${m(Y.depositMax!.capital)}, 월세 ${m(Y.monthlyRentMax!)} 이하여야 합니다.`,
+  },
+  {
+    q: "청년전용 보증부월세대출 한도와 금리는 얼마인가요?",
+    a: `보증금 대출은 최대 ${m(Y.limit!.capital)}(${yr(Y.rate.min)}), 월세금 대출은 최대 ${m(YR.max)}(${SW.payInstallments}개월 기준 월 ${m(YR.monthlyMax)} 이내)입니다. 월세금 대출 금리는 ${m(YR.freeUpTo!)} 한도까지 ${yr(YW.rentFreeRatePct)}, 그 위로는 ${`연 ${YR.ratePctOver!.toFixed(1)}%`}입니다.`,
+  },
+  {
+    q: "주거안정월세대출 우대형과 일반형은 누가 해당하나요?",
+    a: `우대형은 취업준비생, 희망키움통장 가입자, 근로장려금·자녀장려금 수급자, 사회초년생, 주거급여 수급자입니다. 일반형은 부부합산 연소득 ${m(S.income.max)} 이하이면서 우대형이 아닌 경우입니다. 공통으로 부부합산 순자산 ${m(ASSET.rent)} 이하여야 합니다.`,
+  },
+  {
+    q: "주거안정월세대출 한도와 금리, 신청 기한은 어떻게 되나요?",
+    a: `월세금을 매달 최대 ${m(SR.monthlyMax)}, 모두 ${m(SR.max)}까지 빌립니다. 금리는 우대형 ${yr(S.rate.min)}, 일반형 ${yr(S.rate.max)}입니다. 신청은 임대차계약서 만기일 안에 하고, 생애 ${SW.lifetimeTimes}회만 이용할 수 있습니다.`,
+  },
+  {
+    q: "월세 집인데 보증금만 대출받을 수 있나요?",
+    a: `청년전용 보증부월세대출은 임대차계약서의 보증금과 월세 금액이 동시에 대출 요건을 만족해야 신청할 수 있습니다. 보증금에 대해서만 대출받으려면 요건에 맞는 다른 전세자금대출(예: 청년전용 버팀목전세자금)을 이용해야 합니다.`,
+  },
+];
+---
+
+<GuideLayout title={title} description={description} updated={rates.verifiedOn} faq={QA}>
+  <h1>{title}</h1>
+  <AnswerBox text={ANSWER} />
+  <HousingLoanSourceNote
+    sources={[
+      { label: "청년전용 보증부월세대출", href: PAGES.youthWolse },
+      { label: "주거안정월세대출", href: PAGES.stableWolse },
+    ]}
+  />
+
+  <h2>청년 월세 대출 두 가지 비교표</h2>
+  <p>이름이 비슷하지만 빌리는 돈의 종류부터 다릅니다. 청년전용 보증부월세대출은 보증금과 월세를 함께 대상으로 하고, 주거안정월세대출은 월세금만 대출합니다. 조건을 나란히 놓았으니 내 나이·소득·집에 맞는 칸을 읽어 보세요.</p>
+  <table>
+    <thead><tr><th>항목</th><th>청년전용 보증부월세대출</th><th>주거안정월세대출</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">대상</th><td>만 {Y.requires.ageMin}세~{Y.requires.ageMax}세 무주택 단독세대주(예비 세대주 포함)</td><td>무주택 성년 세대주. 우대형 또는 일반형</td></tr>
+      <tr><th scope="row">부부합산 소득</th><td>{m(Y.income.max)} 이하</td><td>일반형 {m(S.income.max)} 이하, 우대형은 유형별 기준</td></tr>
+      <tr><th scope="row">순자산</th><td>{m(ASSET.rent)} 이하</td><td>{m(ASSET.rent)} 이하</td></tr>
+      <tr><th scope="row">집</th><td>전용 {Y.areaMax}㎡ 이하(주거용 오피스텔 포함), 보증금 {m(Y.depositMax!.capital)}·월세 {m(Y.monthlyRentMax!)} 이하</td><td>전용 {S.areaMax}㎡ 이하(수도권을 뺀 도시지역이 아닌 읍·면 {ruralS}㎡), 보증금 {m(S.depositMax!.capital)}·월세 {m(S.monthlyRentMax!)} 이하</td></tr>
+      <tr><th scope="row">한도</th><td>보증금 대출 {m(Y.limit!.capital)} + 월세금 대출 {m(YR.max)}(월 {m(YR.monthlyMax)} 이내)</td><td>월세금 {m(SR.max)}(매월 {m(SR.monthlyMax)} 이내)</td></tr>
+      <tr><th scope="row">금리</th><td>보증금 {yr(Y.rate.min)}, 월세금 {m(YR.freeUpTo!)} 한도까지 {yr(YW.rentFreeRatePct)}·초과분 {`연 ${YR.ratePctOver!.toFixed(1)}%`}</td><td>우대형 {yr(S.rate.min)}, 일반형 {yr(S.rate.max)}</td></tr>
+      <tr><th scope="row">기간</th><td>{Y.term}</td><td>{S.term}</td></tr>
+      <tr><th scope="row">신청 기한</th><td>잔금일과 전입일 중 빠른 날부터 {WIN.rentMonths}개월</td><td>임대차계약서 만기일 이내</td></tr>
+      <tr><th scope="row">담보 보증</th><td>HUG 전세금안심대출보증</td><td>HF 월세자금보증</td></tr>
+    </tbody>
+  </table>
+  <p>지자체가 공고하는 청년월세 지원은 기금 대출과 별개인 지자체 사업입니다. 신청 요건과 기간이 지역과 해마다 달라서 이 글에서 다루지 않았습니다. 지역 공고는 <a href="/tools/housing-loan-finder/">전월세 대출 찾기</a>의 '우리 지역 추가 지원'에서 링크를 볼 수 있습니다.</p>
+
+  <GuideEntry topicId="housing-loans" />
+
+  <h2>{QA[0].q}</h2>
+  <p class="qa-lead">{QA[0].a}</p>
+  <p>구조에서 가장 큰 차이는 보증금 대출입니다. 청년전용 보증부월세대출에는 보증금 대출이 들어 있고, 주거안정월세대출은 월세금만 빌려 줍니다. 두 상품의 순자산 기준은 같고, 나이·집의 크기·월세 금액이 달라집니다. 어느 쪽이 낫다는 판단은 하지 않고 안내된 조건만 옮겼습니다.</p>
+
+  <h2>{QA[1].q}</h2>
+  <p class="qa-lead">{QA[1].a}</p>
+  <p>세대주 요건은 부모님과 살고 있는 청년이 따져 볼 곳입니다. 월세 대출은 대출 실행일로부터 {H.prepMonths}개월 이내에 세대분가나 세대합가로 세대주가 될 예정인 예비 세대주도 신청할 수 있습니다. 보증금 대출금과 월세금 대출금({SW.payInstallments}개월로 환산한 금액)의 합계는 전세금액의 {YR.totalRatioPct}% 이내여야 하고, 이 중 보증금 대출금은 전세금액의 {Y.ratioPct}% 이내입니다. 원문의 '전세금액'이 정확히 무엇을 가리키는지는 풀이가 없어 은행에서 확인해야 합니다.</p>
+
+  <AdSlot />
+
+  <h2>{QA[2].q}</h2>
+  <p class="qa-lead">{QA[2].a}</p>
+  <p>월세금 대출 금리의 {m(YR.freeUpTo!)}이 매달 받는 월세금 기준인지는 원문에 따로 풀이가 없어서 확인하지 못했습니다. 은행에서 한 번 물어보세요. 재직기간이 1년 미만이면 한도가 {m(Y.limitCapUnder1y!)} 이하로 제한될 수 있습니다. 월세금은 대출 실행 뒤 계약이 끝났거나 월세를 연체하면 지급이 멈추고, 연체 때문에 못 받은 월세금은 나중에 소급해서 받을 수 없습니다.</p>
+
+  <h2>{QA[3].q}</h2>
+  <p class="qa-lead">{QA[3].a}</p>
+  <ul>
+    <li><strong>취업준비생</strong> — 부모와 따로 사는 사람이거나 독립하려는 사람 중 만 {PRE.jobSeekerAgeMax}세 이하 무소득자로, 부모 소득이 {m(PRE.jobSeekerParentIncomeMax)} 이하.</li>
+    <li><strong>사회초년생</strong> — 취업 후 {SW.newWorkerYears}년 이내로 접수일 현재 만 {PRE.newWorkerAgeMax}세 이하, 부부합산 연소득 {m(PRE.newWorkerIncomeMax)} 이하.</li>
+    <li><strong>근로장려금·자녀장려금 수급자</strong> — 대출 접수일 기준 최근 {SW.recentSupportYears}년 이내 수급 사실이 인정되는 세대주.</li>
+    <li><strong>주거급여 수급자</strong> — 대출 접수일 현재 주거급여 수급자인 세대주. 한도에서 주거급여 수급액만큼 뺍니다.</li>
+    <li><strong>희망키움통장 가입자</strong></li>
+  </ul>
+  <p>취업준비생 우대형은 기금e든든 비대면 신청이 안 되고 은행 영업점에 가야 하며, 주거급여 수급자(우대형)는 농협은행과 기업은행에서 신청할 수 없습니다.</p>
+
+  <h2>{QA[4].q}</h2>
+  <p class="qa-lead">{QA[4].a}</p>
+  <p>월세금은 대출 실행 뒤 {SW.payYears}년({SW.payInstallments}회차) 범위에서 매월 약정일에 임대인 통장으로 지급하고, 부득이한 경우 임차인 통장으로 지급할 수 있습니다. 기금 대출과 별도로 HF 월세자금보증도 신청을 마쳐야 하며 보증 신청 시기에는 제한이 없습니다. 학자금대출을 이용 중이면 대출이 안 되지만 대학교 졸업증명서를 내면 예외입니다.</p>
+
+  <h2>{QA[5].q}</h2>
+  <p class="qa-lead">{QA[5].a}</p>
+  <p>청년 전세 상품의 조건은 <a href="/guide/youth-beotimmok-jeonse/">청년 버팀목 전세대출 조건</a>에, 신청 서류와 순서는 <a href="/guide/beotimmok-apply-deadline/">버팀목 대출 신청기간과 서류</a>에 있습니다. 월세 계약의 중개수수료는 <a href="/guide/monthly-rent-brokerage-fee/">월세 중개수수료 계산</a>에서 계산할 수 있습니다.</p>
+
+  <HousingLoanRelated slug="youth-wolse-loan" />
+</GuideLayout>

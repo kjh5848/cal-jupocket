@@ -1,0 +1,142 @@
+---
+/**
+ * "디딤돌대출 조건" — 내집마련디딤돌대출의 소득·자산·집값·한도, 만 30세 미만 단독세대주, 신혼·생애최초 차이.
+ * (디딤돌대출 한도·소득기준·미혼 디딤돌·생애최초 디딤돌·신혼 디딤돌·실거주 의무도 이 글)
+ * 숫자: rates/housing-loans-2026.json(didimdol·newlywed-buy) + rates/housing-loan-guides-2026.json(실거주·2025-06-27 이전 한도 등). 본문에 손으로 적지 않는다.
+ * 근거: 기금포털 내집마련디딤돌대출 대출안내 FP05030101, 신혼부부전용 구입자금 FP05030601 안내, 자주하는 질문(2026-11-30 확인).
+ * 쓰지 않은 것: 소득 구간·대출기간별 금리표(원문이 그림), 청년 주택드림 디딤돌(별도 상품), 토지임대부 분양주택 예외, 우대금리 세부, 중도상환수수료.
+ */
+import GuideLayout from "../../../layouts/GuideLayout.astro";
+import AnswerBox from "../../../components/AnswerBox.astro";
+import AdSlot from "../../../components/AdSlot.astro";
+import GuideEntry from "../../../components/GuideEntry.astro";
+import HousingLoanSourceNote from "../../../components/HousingLoanSourceNote.astro";
+import HousingLoanRelated from "../../../components/HousingLoanRelated.astro";
+import rates from "../../../rates/housing-loan-guides-2026.json";
+import { P, m, pp, rateRange, guides, docs, PAGES, ASSET, WIN, LTV, AGE, RURAL, kdate } from "../../../lib/housing-loan-guides";
+
+const D = P("didimdol");
+const NB = P("newlywed-buy");
+const NEW = P("newborn-buy");
+const G = guides.didimdol;
+const DD = docs.products.didimdol;
+const stepTitle = (s: string) => s.split(":")[0];
+const NW = guides.newlywed;
+const NBORN = guides.newborn;
+const S = D.soloOver30!;
+const rural = RURAL.area;
+const LB = G.limitBeforeCutoff;
+
+// 제목·설명은 RSS·사이트맵 메타가 문자열로 읽는다(guide-meta.ts). 숫자는 housing-loan-guides.test.ts 가 JSON 과 대조한다.
+const title = "디딤돌대출 조건 — 만 30세 미만 단독세대주는 빠지고, 소득 6천만원·집값 5억원·한도 2억원에서 시작합니다";
+const description =
+  "디딤돌대출 조건을 기금포털 원문으로 정리했습니다. 부부합산 소득 6천만원(생애최초·신혼은 더 높음), 집값 5억원, 한도 2억원, 만 30세 미만 단독세대주 제외와 예외, 신혼·생애최초 차이를 봅니다.";
+
+const ANSWER = `내집마련 디딤돌대출은 무주택 세대주가 대상이고, 부부합산 소득 ${m(D.income.max)} 이하, 순자산 ${m(ASSET.buy)} 이하, 집값 ${m(D.priceMax!)} 이하여야 합니다. 한도는 일반 ${m(D.limit!.capital)}, 생애최초 ${m(D.limitFirstHome!)}, 신혼·자녀 둘 이상 ${m(D.limitBoost!.capital)}이고 만 ${AGE.soloOver30}세 미만 단독세대주는 제외입니다.`;
+
+const QA = [
+  {
+    q: "디딤돌대출 소득 기준은 얼마인가요?",
+    a: `부부합산 연 총소득 ${m(D.income.max)} 이하입니다. 생애최초 주택구입자와 자녀 둘 이상 가구는 ${m(D.income.firstHomeMax!)}, 신혼가구는 ${m(D.income.newlywedMax!)} 이하까지 봅니다. 신혼가구가 합산 ${m(D.income.newlywedMax!)}을 넘어도 신청인 한 사람이 ${m(D.income.applicantOnlyMax!)} 이하이면 신청할 수 있습니다.`,
+  },
+  {
+    q: "디딤돌대출은 집값이 얼마까지 가능한가요?",
+    a: `대출 접수일 현재 담보주택 평가액이 ${m(D.priceMax!)}(신혼가구·자녀 둘 이상 가구는 ${m(D.priceMaxBoost!)}) 이하이고, 전용 ${D.areaMax}㎡ 이하여야 합니다. 수도권을 뺀 도시지역이 아닌 읍·면은 ${rural}㎡까지입니다. 집값은 은행의 담보 평가액으로 봅니다.`,
+  },
+  {
+    q: "디딤돌대출 한도는 얼마인가요?",
+    a: `일반 ${m(D.limit!.capital)}, 생애최초 ${m(D.limitFirstHome!)}, 신혼가구·자녀 둘 이상 가구 ${m(D.limitBoost!.capital)} 안에서 소득 대비 상환비율 ${G.dtiPct}%, 담보인정비율 ${LTV.base}%(생애최초 ${LTV.firstHome}%, 수도권·규제지역은 ${LTV.base}%)를 적용합니다. 이 중 작은 금액이 한도입니다.`,
+  },
+  {
+    q: `만 ${AGE.soloOver30}세 미만이면 디딤돌대출을 받을 수 없나요?`,
+    a: `만 ${AGE.soloOver30}세 미만 단독세대주는 제외됩니다. 미성년 형제·자매 1명 이상과 같은 세대이고 주민등록등본상 부양기간이 계속 ${D.supportMonths}개월 이상이면 가능합니다. 만 ${AGE.soloOver30}세 미만 미혼 세대주는 직계존·비속 1명 이상과 같은 세대로 ${D.supportMonths}개월 이상이어야 하고, 직계비속은 기간 요건이 없습니다.`,
+  },
+  {
+    q: "디딤돌대출을 받으면 꼭 실거주해야 하나요?",
+    a: `실거주의무 대상자는 대출받은 날부터 ${G.moveInMonths}개월 안에 그 집에 전입하고 ${G.stayYears}년 이상 실거주를 유지해야 합니다. 정당한 사유 없이 어기면 기한이익이 상실되어 대출금을 갚아야 합니다. 기존 임차인 퇴거 지연이나 집수리는 사유서를 내면 ${G.extendedMoveInMonths}개월까지 전입을 늦출 수 있습니다.`,
+  },
+];
+---
+
+<GuideLayout title={title} description={description} updated={rates.verifiedOn} faq={QA}>
+  <h1>{title}</h1>
+  <AnswerBox text={ANSWER} />
+  <HousingLoanSourceNote
+    sources={[
+      { label: "내집마련디딤돌대출", href: PAGES.didimdol },
+      { label: "이용절차 및 제출서류", href: DD.url },
+    ]}
+  />
+
+  <h2>디딤돌대출 조건, 일반·생애최초·신혼 비교표</h2>
+  <p>소득, 집값, 한도가 가구 유형마다 다르게 정해져 있습니다. 같은 사람이 두 유형에 걸치면 어느 칸을 읽어야 하는지 헷갈리기 쉬워서 한 표에 모았습니다.</p>
+  <table>
+    <thead><tr><th>항목</th><th>일반</th><th>생애최초 주택구입자</th><th>신혼가구</th><th>자녀 둘 이상 가구</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">부부합산 소득</th><td>{m(D.income.max)} 이하</td><td>{m(D.income.firstHomeMax!)} 이하</td><td>{m(D.income.newlywedMax!)} 이하</td><td>{m(D.income.twoChildMax!)} 이하</td></tr>
+      <tr><th scope="row">집값(담보 평가액)</th><td>{m(D.priceMax!)} 이하</td><td>{m(D.priceMax!)} 이하</td><td>{m(D.priceMaxBoost!)} 이하</td><td>{m(D.priceMaxBoost!)} 이하</td></tr>
+      <tr><th scope="row">한도</th><td>{m(D.limit!.capital)}</td><td>{m(D.limitFirstHome!)}</td><td>{m(D.limitBoost!.capital)}</td><td>{m(D.limitBoost!.capital)}</td></tr>
+    </tbody>
+  </table>
+  <p>공통 조건은 세대원 모두 무주택, 순자산 {m(ASSET.buy)} 이하, 전용 {D.areaMax}㎡ 이하 주택, 금리 {rateRange(D)}입니다. 대출 기간은 {D.term}이고, 지방 소재 주택은 금리가 {pp(D.localRateCutPct!)} 낮아집니다. 소득 구간과 대출 기간별 금리표는 원문이 그림으로 싣고 있어 범위만 적었습니다. 신혼가구는 혼인기간 {NW.marriageYears}년 이내이거나 {NW.plannedMonths}개월 안에 결혼할 예정인 가구를 말합니다.</p>
+
+  <GuideEntry topicId="housing-loans" />
+
+  <h2>{QA[0].q}</h2>
+  <p class="qa-lead">{QA[0].a}</p>
+  <p>신청인 한 사람의 소득으로 신청하는 신혼가구는 만기별 최고금리에 {pp(D.income.applicantOnlySurchargePct!)}가 더해집니다. 상환능력(DTI)은 신청인 한 사람의 소득과 부채만으로 심사하고, 소득을 인정받는 사람은 매매계약을 맺은 차주여야 합니다. 합산 소득이 원래 기준 안이라면 한 사람 소득으로는 신청할 수 없습니다.</p>
+
+  <h2>{QA[1].q}</h2>
+  <p class="qa-lead">{QA[1].a}</p>
+  <p>생애최초 주택구입자는 세대원 전원이 처음 집을 사는 사람이고, 기금의 최초주택구입 또는 중도금 대출을 쓴 적이 있으면 상환했어도 해당하지 않습니다.</p>
+
+  <AdSlot />
+
+  <h2>{QA[2].q}</h2>
+  <p class="qa-lead">{QA[2].a}</p>
+  <p>{kdate(LB.cutoff)} 이전에 계약한 건에는 이전 한도가 적용됩니다. 일반 {m(LB.general)}, 생애최초 {m(LB.firstHome)}, 신혼·자녀 둘 이상 {m(LB.boost)}입니다. 집값 기준과 한도는 서로 다른 숫자입니다. 집값 {m(D.priceMax!)}은 살 수 있는 집의 상한이고, 빌릴 수 있는 돈은 한도 표의 금액, 소득 대비 상환비율, 평가액에 담보인정비율을 곱해 선순위채권 등을 뺀 금액 중 가장 작은 쪽입니다.</p>
+
+  <h2>{QA[3].q}</h2>
+  <p class="qa-lead">{QA[3].a}</p>
+  <p>만 {AGE.soloOver30}세 이상 미혼 단독세대주는 대상이지만 집에 제한이 붙습니다. 전용 {S.areaMax}㎡(수도권을 뺀 도시지역이 아닌 읍·면은 {G.soloOver30RuralAreaMax}㎡) 이하, 평가액 {m(S.priceMax)} 이하 집만 가능하고 한도는 {m(S.limit)}(생애최초 {m(S.limitFirstHome)})입니다. 일반 기준의 집값 {m(D.priceMax!)}, 한도 {m(D.limit!.capital)}보다 낮게 묶여 있습니다.</p>
+  <p>청년 주택드림 청약통장과 연결해서 받는 청년 주택드림 디딤돌 대출은 기금포털에 별도 상품으로 올라 있어 이 글에서 다루지 않았습니다. <a href={PAGES.youthHome} rel="noopener" target="_blank">기금포털 청년 주택드림 디딤돌 대출 안내</a>에서 확인하세요.</p>
+
+  <h2>{QA[4].q}</h2>
+  <p class="qa-lead">{QA[4].a}</p>
+  <p>대출을 받은 뒤에도 1주택을 유지해야 합니다. 대출 실행 이후 담보주택 말고 다른 주택을 샀다는 사실이 확인되고 {G.extraHomeDisposeMonths}개월 안에 처분하지 않으면 대출금을 회수합니다.</p>
+
+  <h2>디딤돌대출 신청 순서와 서류</h2>
+  <p>디딤돌대출은 구입 대출이라 신청 시기가 전세와 다릅니다. 소유권이전등기를 하기 전에 신청하고, 이미 등기했다면 이전등기 접수일부터 {WIN.buyAfterRegistryMonths}개월 안에 해야 합니다. 내 조건에 맞는 서류와 순서는 <a href="/tools/housing-loan-finder/#docs">전월세 대출 찾기의 준비할 서류</a>에서도 볼 수 있습니다.</p>
+  <ol>
+    <li><strong>{stepTitle(DD.steps[0])}</strong> — 기금포털이나 은행 상담으로 대출 기본 정보를 확인합니다.</li>
+    <li><strong>{stepTitle(DD.steps[1])}</strong> — 기금e든든으로 신청하면 온라인으로 신청한 뒤 은행을 방문해 추가 서류를 내고, 은행을 방문해 신청하면 신청과 서류 제출을 한꺼번에 합니다.</li>
+    <li><strong>{stepTitle(DD.steps[2])}</strong> — 자격심사, 소득심사, 자산심사, 담보물심사를 합니다.</li>
+    <li><strong>{stepTitle(DD.steps[3])}</strong> — 대출 가능 여부와 한도를 확인합니다.</li>
+    <li><strong>{stepTitle(DD.steps[4])}</strong> — 은행에서 대출이 실행됩니다.</li>
+  </ol>
+  <p>{kdate(G.review.sinceDate)} 이후 접수분 기준으로 대출 접수일부터 {G.review.approveWithinDays}일 안에 승인하고, 승인일부터 {G.review.executeWithinDays}일 안에 대출을 실행합니다. 대출 희망일은 접수일부터 최소 {G.review.desiredDaysAfterApply}일 뒤로 정할 수 있고, 승인·실행 기간은 기금 운용 상황에 따라 바뀔 수 있습니다. 서류는 <a href={DD.url} rel="noopener" target="_blank">디딤돌대출 이용절차 및 제출서류</a>를 {kdate(docs.verifiedOn)}에 내려받아 옮겼습니다.</p>
+  {DD.docs.map((g) => (
+    <>
+      <h3>{g.group}</h3>
+      <ul>
+        {g.items.map((i) => <li>{i}</li>)}
+      </ul>
+    </>
+  ))}
+
+  <h2>신혼부부전용 구입자금과 신생아 특례 디딤돌은 별도 상품입니다</h2>
+  <p>신혼이거나 갓 출산한 가구에는 이름이 비슷한 상품이 두 개 더 있어서 조건을 나란히 놓았습니다. 어느 쪽이 유리한지는 판단하지 않고, 각 상품의 안내 내용만 옮겼습니다.</p>
+  <table>
+    <thead><tr><th>항목</th><th>내집마련디딤돌</th><th>신혼부부전용 구입자금</th><th>신생아 특례 디딤돌</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">대상</th><td>무주택 세대주(만 {AGE.soloOver30}세 미만 단독세대주 제외)</td><td>혼인 {NW.marriageYears}년 이내(또는 {NW.plannedMonths}개월 안 결혼 예정)이면서 생애 처음 집을 사는 가구</td><td>대출 접수일 기준 {NBORN.withinYears}년 안 출산(입양)한 가구</td></tr>
+      <tr><th scope="row">부부합산 소득</th><td>{m(D.income.max)} 이하(신혼 {m(D.income.newlywedMax!)})</td><td>{m(NB.income.max)} 이하, 한 사람 {m(NB.income.applicantOnlyMax!)} 이하 예외</td><td>{m(NEW.income.max)} 이하, 맞벌이 합산 {m(NEW.income.dualMax!)} 이하</td></tr>
+      <tr><th scope="row">집값</th><td>{m(D.priceMax!)}, 신혼 {m(D.priceMaxBoost!)} 이하</td><td>{m(NB.priceMax!)} 이하</td><td>{m(NEW.priceMax!)} 이하</td></tr>
+      <tr><th scope="row">한도</th><td>{m(D.limit!.capital)}~{m(D.limitBoost!.capital)}</td><td>{m(NB.limit!.capital)}</td><td>{m(NEW.limit!.capital)}</td></tr>
+      <tr><th scope="row">금리</th><td>{rateRange(D)}</td><td>{rateRange(NB)}</td><td>{rateRange(NEW)}</td></tr>
+    </tbody>
+  </table>
+  <p>신생아 특례는 <a href="/guide/newborn-special-loan/">신생아 특례대출 조건</a>에, 전세 쪽 신혼부부 상품은 <a href="/guide/newlywed-jeonse-loan/">신혼부부 전세대출 조건</a>에 정리했습니다. 전세 대출의 서류와 신청 기한은 <a href="/guide/beotimmok-apply-deadline/">버팀목 대출 신청기간과 서류</a>에 있습니다. 구입 대출은 소유권이전등기를 하기 전에 신청하며 이미 등기했다면 이전등기 접수일부터 {WIN.buyAfterRegistryMonths}개월 안에 해야 합니다.</p>
+
+  <HousingLoanRelated slug="didimdol-loan-conditions" />
+</GuideLayout>

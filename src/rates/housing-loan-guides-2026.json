@@ -1,0 +1,218 @@
+{
+  "_comment": "전월세 대출 가이드 글 6편(guide/newborn-special-loan 외)에만 쓰는 값. 대출 찾기가 쓰는 housing-loans-2026.json·housing-loan-docs-2026.json 에 구조화돼 있지 않은 숫자(원문 안내에 글자로 있는 것)를 2026-11-29·30 에 기금포털 각 상품 '대출안내' 원문 사본에서 옮겼다. 각 값의 source 는 원문 쪽. 금리는 범위와 원문에 글자로 적힌 표(청년전용 버팀목전세자금 소득 구간별)만 옮겼다. 그림으로 실린 금리표(신생아·신혼·디딤돌 등)는 옮기지 않았다. 값이 바뀌면 이 파일과 src/lib/__tests__/housing-loan-guides.test.ts 를 같이 고친다.",
+  "verifiedOn": "2026-11-30",
+  "sourceName": "주택도시기금 기금포털",
+  "pages": {
+    "newbornJeonse": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05021401.jsp",
+    "newbornBuy": "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030801.jsp",
+    "didimdol": "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030101.jsp",
+    "youthJeonse": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020301.jsp",
+    "newlywedJeonse": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020401.jsp",
+    "beotimmok": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020101.jsp",
+    "beotimmokRefi": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020105.jsp",
+    "youthWolse": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020701.jsp",
+    "stableWolse": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020201.jsp",
+    "youthHome": "https://nhuf.molit.go.kr/FP/FP05/FP0503/FP05030901.jsp",
+    "faq": "https://nhuf.molit.go.kr/FP/FP08/FP0809/FP0809.jsp"
+  },
+  "ruralAreaMax": {
+    "source": "각 상품 대상주택 절. 수도권을 제외한 도시지역이 아닌 읍·면 지역",
+    "area": 100,
+    "products": [
+      "beotimmok",
+      "newlywed-jeonse",
+      "newborn-jeonse",
+      "stable-wolse",
+      "didimdol",
+      "newlywed-buy",
+      "newborn-buy"
+    ]
+  },
+  "newborn": {
+    "birthSince": "2023-01-01",
+    "withinYears": 2,
+    "adoptUnderAge": 2,
+    "jeonseSpecialYears": 4,
+    "jeonseExtendPerChildYears": 4,
+    "jeonseSpecialMaxYears": 12,
+    "buySpecialYears": 5,
+    "buyExtendPerChildYears": 5,
+    "buySpecialMaxYears": 20,
+    "prefExtraChildPctP": 0.2,
+    "prefOlderMinorPctP": 0.1,
+    "prefCapPctP": 0.5,
+    "prefFloorPctJeonse": 1.0,
+    "source": "FP05021401(전세) · FP05030801(구입) 금리 절, 자주하는 질문 newborn-jeonse-rate·newborn-buy-rate",
+    "buyDtiPct": 60,
+    "limitBeforeCutoff": {
+      "cutoff": "2025-06-27",
+      "jeonse": 300000000,
+      "buy": 500000000
+    }
+  },
+  "newlywed": {
+    "marriageYears": 7,
+    "plannedMonths": 3,
+    "source": "FP05020401·FP05030601 대출 대상 '신혼가구': 혼인관계증명서상 혼인기간 7년 이내이거나 3개월 이내 결혼 예정",
+    "limitBeforeCutoff": {
+      "cutoff": "2025-06-27",
+      "capital": 300000000,
+      "other": 200000000
+    },
+    "confirmMonths": 3,
+    "confirmNote": "결혼 예정자는 대출실행일로부터 3개월 이내에 배우자로 등재된 주민등록등본을 내서 결혼 사실을 확인받는다(자주하는 질문 wedding-planned)"
+  },
+  "household": {
+    "prepMonths": 1,
+    "parentExemptAge": 65,
+    "source": "FP05020101 자주하는 질문 household-parents·household-split: 대출실행일로부터 1개월 이내 세대분가·합가로 세대주가 될 예정이면 예비 세대주, 만 65세 이상 직계존속이 주택 1채만 소유하면 무주택으로 간주"
+  },
+  "youthJeonse": {
+    "rateByIncome": [
+      {
+        "incomeMax": 20000000,
+        "ratePct": 2.2
+      },
+      {
+        "incomeMax": 40000000,
+        "ratePct": 2.5
+      },
+      {
+        "incomeMax": 60000000,
+        "ratePct": 2.9
+      },
+      {
+        "incomeMax": 75000000,
+        "ratePct": 3.3
+      }
+    ],
+    "rateTableDepositMax": 300000000,
+    "under25PrefPctP": 0.3,
+    "smePrefPct": 0.3,
+    "smePrefMaxYears": 4,
+    "extendNote": "중소·중견기업 취업 또는 창업 지원을 받는 만 34세 이하가 병역을 이행했다면 병역 복무기간만큼 연장해 최대 만 39세까지",
+    "source": "FP05020301 대출금리 절의 '연소득별 보증금 대출 금리' 표(글자로 실림)",
+    "limitBeforeCutoff": {
+      "cutoff": "2025-06-27",
+      "general": 200000000,
+      "under25Solo": 150000000
+    },
+    "under25PrefMaxYears": 4
+  },
+  "refi": {
+    "sixMonths": 6,
+    "sixMonthsIncomeMax": 50000000,
+    "source": "FP05020105 신청시기 절. 합산 총소득이 연간 5천만원 이하인 자는 6개월 이내까지"
+  },
+  "didimdol": {
+    "moveInMonths": 1,
+    "stayYears": 2,
+    "source": "FP05030101 자주하는 질문 actual-live(실거주의무 대상자) · 구입자금 심사·실행 기간은 FP05030103 자주하는 질문 loan-timing(2024-04-30 이후 접수분: 접수일부터 60일 이내 승인, 승인일부터 30일 이내 실행, 희망일은 접수일부터 최소 50일 뒤)",
+    "dtiPct": 60,
+    "soloOver30RuralAreaMax": 70,
+    "extendedMoveInMonths": 2,
+    "limitBeforeCutoff": {
+      "cutoff": "2025-06-27",
+      "general": 250000000,
+      "firstHome": 300000000,
+      "boost": 400000000
+    },
+    "extraHomeDisposeMonths": 6,
+    "review": {
+      "sinceDate": "2024-04-30",
+      "approveWithinDays": 60,
+      "executeWithinDays": 30,
+      "desiredDaysAfterApply": 50
+    }
+  },
+  "stableWolse": {
+    "newWorkerYears": 5,
+    "lifetimeTimes": 1,
+    "source": "FP05020201 대출 대상 8)우대형 3)사회초년생, 자주하는 질문 stable-wolse-once · FP05020201 자주하는 질문 wolse-pay(대출 실행 후 2년(24회차) 범위에서 매월 약정일에 임대인 통장으로 지급)",
+    "payYears": 2,
+    "payInstallments": 24,
+    "recentSupportYears": 1
+  },
+  "faqFrom": {
+    "newborn-special-loan": [
+      "elig-newborn-jeonse",
+      "elig-newborn-buy",
+      "def-birth",
+      "unmarried-newborn",
+      "limit-newborn-jeonse",
+      "limit-newborn-buy",
+      "newborn-jeonse-rate",
+      "newborn-buy-rate",
+      "rate-newborn-jeonse",
+      "rate-newborn-buy"
+    ],
+    "didimdol-loan-conditions": [
+      "elig-didimdol",
+      "didimdol-house",
+      "under30",
+      "limit-didimdol",
+      "debt-policy",
+      "actual-live",
+      "def-first-home",
+      "def-newlywed"
+    ],
+    "youth-beotimmok-jeonse": [
+      "elig-youth-jeonse",
+      "limit-youth-jeonse",
+      "rate-youth-jeonse",
+      "youth-age-extend",
+      "youth-sme",
+      "diff-beotimmok-youth",
+      "household-split"
+    ],
+    "newlywed-jeonse-loan": [
+      "elig-newlywed-jeonse",
+      "limit-newlywed-jeonse",
+      "rate-newlywed-jeonse",
+      "one-income-rate",
+      "one-income-assess",
+      "wedding-planned",
+      "def-newlywed",
+      "rescreen"
+    ],
+    "beotimmok-apply-deadline": [
+      "apply-timing-rent",
+      "guarantee-deadline",
+      "refi-bank",
+      "docs-where",
+      "contract-5pct",
+      "apply-online",
+      "face-to-face",
+      "loan-timing",
+      "extend-loan"
+    ],
+    "youth-wolse-loan": [
+      "elig-youth-wolse",
+      "limit-youth-wolse",
+      "rate-youth-wolse",
+      "elig-stable-wolse",
+      "limit-stable-wolse",
+      "rate-stable-wolse",
+      "stable-wolse-once",
+      "apply-timing-stable",
+      "wolse-deposit-only",
+      "wolse-pay"
+    ]
+  },
+  "beotimmokExtend": {
+    "sinceDate": "2025-06-23",
+    "repayPct": 10,
+    "surchargePct": 0.2,
+    "surchargeUnder1yPct": 0.1,
+    "desiredDaysAfterApply": 30,
+    "source": "FP05020103 자주하는 질문 extend-loan · FP05030103 자주하는 질문 loan-timing(전월세자금대출 희망일은 접수일부터 최소 30일 뒤)"
+  },
+  "rent": {
+    "depositPaidPct": 5,
+    "source": "각 전월세 상품 대출 대상 (계약) 항목: 주택임대차계약을 체결하고 임차보증금의 5% 이상을 지불한 자"
+  },
+  "youthWolse": {
+    "rentFreeRatePct": 0,
+    "source": "FP05020701 대출금리 절: (월세금) 연 0%(20만원 한도), 1.0%(연 20만원 초과)"
+  }
+}

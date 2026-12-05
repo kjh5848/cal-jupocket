@@ -1,0 +1,24 @@
+---
+/**
+ * 전월세 대출 가이드 글 아래의 "함께 읽을 글" — 6편끼리, 그리고 전세 도우미 쪽 기존 글.
+ */
+import { HOUSING_LOAN_GUIDES, HOUSING_LOAN_OTHERS, hlHref } from "../data/housing-loan-guides";
+import { PRODUCTS } from "../lib/housing-loan-guides";
+
+interface Props {
+  /** 지금 글의 slug — 목록에서 뺀다 */
+  slug: string;
+}
+const { slug } = Astro.props;
+---
+
+<h2>전월세 대출, 이어서 읽을 글</h2>
+<ul>
+  {HOUSING_LOAN_GUIDES.filter((g) => g.slug !== slug).map((g) => (
+    <li><a href={hlHref(g.slug)}>{g.label}</a></li>
+  ))}
+  {HOUSING_LOAN_OTHERS.map((o) => (
+    <li><a href={o.href}>{o.label}</a></li>
+  ))}
+  <li><a href="/tools/housing-loan-finder/">전월세 대출 찾기 — 내 조건으로 {PRODUCTS.length}가지 중 맞아 보이는 곳 확인</a></li>
+</ul>

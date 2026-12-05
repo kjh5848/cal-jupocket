@@ -204,6 +204,12 @@ export const STICKY_CTA: StickyCtaItem[] = [
     id: "housing-loan",
     pages: [
       g("hug-jeonse-checklist"),
+      g("newborn-special-loan"),
+      g("didimdol-loan-conditions"),
+      g("youth-beotimmok-jeonse"),
+      g("newlywed-jeonse-loan"),
+      g("beotimmok-apply-deadline"),
+      g("youth-wolse-loan"),
       g("hug-jeonse-guarantee-calculator"),
       g("jeonse-special-clauses"),
       g("move-in-report"),

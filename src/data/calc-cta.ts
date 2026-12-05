@@ -61,6 +61,10 @@ export const calcCta: Record<string, CalcCta> = {
     q: "파킹통장에 두면 한 달에 이자가 얼마 붙을까?",
     sub: "잔액과 금리로 세금을 뗀 이자를 계산합니다.",
     label: "파킹통장 이자 계산기",
+  },  "/tools/housing-loan-finder/": {
+    q: "내 나이·소득이면 어떤 기금 대출이 맞아 보일까?",
+    sub: "나이·혼인·소득·순자산·보증금을 답하면 조건에 맞아 보이는 대출을 골라 줍니다.",
+    label: "전월세 대출 찾기",
   },
 };
 

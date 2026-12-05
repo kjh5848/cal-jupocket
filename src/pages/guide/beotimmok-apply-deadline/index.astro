@@ -1,0 +1,146 @@
+---
+/**
+ * "버팀목 전세대출 신청기간과 서류" — 잔금일·전입일 중 빠른 날부터 3개월, 계약 갱신 때 기한, 은행 전세대출 대환, 준비 서류, 신청 순서.
+ * (버팀목 대출 신청 시기·버팀목 대출 서류·버팀목 대출 대환·전세대출 갈아타기·전세자금대출 신청기간도 이 글)
+ * 날짜: lib/housing-loan-schedule.ts rentDeadline()·renewDeadline() — 마감일 계산은 /tools/housing-loan-finder/ 와 같은 함수. 서류·순서: rates/housing-loan-docs-2026.json.
+ * 숫자: rates/housing-loans-2026.json(applyWindow, beotimmok) + rates/housing-loan-guides-2026.json(대환 6개월, 연장 상환 비율).
+ * 근거: 기금포털 버팀목전세자금 대출안내 FP05020101, 이용절차 및 제출서류 FP05020102, 대환대출 FP05020105, 자주하는 질문(2026-11-30 확인).
+ * HUG 전세대출 체크리스트(/guide/hug-jeonse-checklist/)가 계약일·잔금일·만료일로 날짜를 뽑는 도구라, 이 글은 그 앞단의 서류·순서·대환·갱신을 맡는다.
+ * 쓰지 않은 것: 제2금융권 전세대출 대환, 임차중도금 대출, 은행별 영업점·창구 운영, 대출 실행까지 걸리는 일수의 보장, 우대금리 서류.
+ */
+import GuideLayout from "../../../layouts/GuideLayout.astro";
+import AnswerBox from "../../../components/AnswerBox.astro";
+import AdSlot from "../../../components/AdSlot.astro";
+import GuideEntry from "../../../components/GuideEntry.astro";
+import HousingLoanSourceNote from "../../../components/HousingLoanSourceNote.astro";
+import HousingLoanRelated from "../../../components/HousingLoanRelated.astro";
+import rates from "../../../rates/housing-loan-guides-2026.json";
+import { P, m, yr, guides, docs, PAGES, WIN, kdate } from "../../../lib/housing-loan-guides";
+import { rentDeadline, renewDeadline } from "../../../lib/housing-loan-schedule";
+import { dateLabel } from "../../../lib/guide-engine";
+
+const B = P("beotimmok");
+const R = guides.refi;
+const X = guides.beotimmokExtend;
+const PAID = guides.rent.depositPaidPct;
+const D = docs.products.beotimmok;
+const stepTitle = (s: string) => s.split(":")[0];
+
+// 계산 예시의 입력 날짜(규칙이 아니라 보기용 날짜)
+const EX = { pay: "2026-12-20", move: "2026-12-28", renew: "2027-02-10" };
+const ex1 = rentDeadline(EX.pay, EX.move)!;
+const ex2 = rentDeadline(EX.move, EX.pay)!;
+const ex3 = renewDeadline(EX.renew)!;
+
+// 제목·설명은 RSS·사이트맵 메타가 문자열로 읽는다(guide-meta.ts). 숫자는 housing-loan-guides.test.ts 가 JSON 과 대조한다.
+const title = "버팀목 전세대출 신청기간과 서류 — 잔금일·전입일 중 빠른 날부터 3개월, 갱신과 은행 대출 대환";
+const description =
+  "버팀목 전세대출 신청기간과 준비 서류를 기금포털 원문으로 정리했습니다. 잔금일·전입일 중 빠른 날부터 3개월, 계약 갱신 때 기한, 은행 전세대출 대환, 신청 순서를 봅니다.";
+
+const ANSWER = `버팀목 전세대출은 임대차계약서상 잔금지급일과 주민등록등본상 전입일 중 빠른 날부터 ${WIN.rentMonths}개월 안에 신청합니다. 계약을 갱신했다면 갱신일부터 ${WIN.renewMonths}개월입니다. 잔금일이 ${dateLabel(EX.pay)}이고 전입일이 ${dateLabel(EX.move)}이면 ${dateLabel(ex1.deadline)}까지입니다.`;
+
+const QA = [
+  {
+    q: "버팀목 대출 신청기간은 언제까지인가요?",
+    a: `임대차계약서상 잔금지급일과 주민등록등본상 전입일 중 빠른 날부터 ${WIN.rentMonths}개월 안에 신청합니다. 계약갱신이면 갱신일(월세에서 전세로 바꿨다면 전환일)부터 ${WIN.renewMonths}개월 안입니다. 계약을 맺고 보증금의 ${PAID}% 이상을 낸 뒤라야 신청할 수 있습니다.`,
+  },
+  {
+    q: "버팀목 대출 신청 서류는 무엇인가요?",
+    a: `본인 확인(주민등록증·운전면허증·여권 중 하나), 대상자 확인(주민등록등본 등), 재직·사업 확인(건강보험자격득실확인서 등), 소득 확인 서류, 확정일자가 찍힌 임대차계약서 사본과 임차주택 등기사항전부증명서가 기본입니다. 심사 중 서류를 더 요구할 수 있습니다.`,
+  },
+  {
+    q: "버팀목 대출 신청 순서는 어떻게 되나요?",
+    a: `조건을 확인하고 기금e든든이나 은행 방문으로 신청하면 HUG가 자산심사를 하고 결과를 문자로 알립니다. 이어서 은행에 서류를 내고 소득심사·담보물심사를 받은 뒤 대출 가능 여부와 한도를 확인받고 대출이 실행됩니다. 비대면으로 신청해도 은행 영업점을 방문해 신청을 마쳐야 합니다.`,
+  },
+  {
+    q: "은행 전세대출을 버팀목으로 갈아탈 수 있나요?",
+    a: `HUG·HF·서울보증보험 보증서를 담보로 한 은행 전세자금대출(같은 은행·다른 은행)을 쓰고 있다면 버팀목 대상·신청시기 요건을 모두 갖췄을 때 기존 대출 잔액 범위 안에서 대환할 수 있습니다. 보증서를 받을 수 없으면 대환이 안 됩니다.`,
+  },
+  {
+    q: "계약을 갱신하거나 대출을 연장할 때는 언제까지 해야 하나요?",
+    a: `계약갱신이면 갱신일부터 ${WIN.renewMonths}개월 안에 신청합니다. 이미 받은 대출의 기한연장은 횟수 제한이 없고, 최장 기간까지 이용할 수 있습니다. 연장할 때마다 현재 보증금과 소득으로 금리를 다시 정합니다.`,
+  },
+];
+---
+
+<GuideLayout title={title} description={description} updated={rates.verifiedOn} faq={QA}>
+  <h1>{title}</h1>
+  <AnswerBox text={ANSWER} />
+  <HousingLoanSourceNote
+    sources={[
+      { label: "버팀목전세자금 대출안내", href: PAGES.beotimmok },
+      { label: "이용절차 및 제출서류", href: D.url },
+      { label: "대환대출", href: PAGES.beotimmokRefi },
+    ]}
+  />
+
+  <h2>{QA[0].q}</h2>
+  <p class="qa-lead">{QA[0].a}</p>
+  <table>
+    <thead><tr><th>상황</th><th>기준이 되는 날</th><th>신청 마감</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">잔금일 {dateLabel(EX.pay)}, 전입일 {dateLabel(EX.move)}</th><td>{dateLabel(ex1.base)} (잔금일이 빠름)</td><td>{dateLabel(ex1.deadline)}</td></tr>
+      <tr><th scope="row">전입일 {dateLabel(EX.pay)}, 잔금일 {dateLabel(EX.move)}</th><td>{dateLabel(ex2.base)} (전입일이 빠름)</td><td>{dateLabel(ex2.deadline)}</td></tr>
+      <tr><th scope="row">계약 갱신일 {dateLabel(EX.renew)}</th><td>{dateLabel(EX.renew)}</td><td>{dateLabel(ex3)}</td></tr>
+    </tbody>
+  </table>
+  <p>위 날짜는 계산 예시입니다. 내 날짜는 <a href="/guide/hug-jeonse-checklist/">HUG 전세대출 체크리스트</a>에 계약일·잔금일·전입일을 넣으면 신청 마감부터 갱신 통지까지 한 번에 나옵니다. 마감일이 주말이나 공휴일이면 다음 날로 넘어간다는 안내는 원문에 없으니, 그 전 평일에 끝내는 편이 안전합니다.</p>
+  <p>대출 신청과 별도로 담보가 되는 보증도 기한 안에 신청해야 합니다. 원문이 안내하는 보증 신청 기한은 보증기관마다 다릅니다.</p>
+  <table>
+    <thead><tr><th>보증</th><th>신규 계약</th><th>갱신 계약</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">HUG 전세금안심대출보증</th><td>전세계약 체결일부터 잔금지급일과 전입신고일 중 빠른 날로부터 {WIN.rentMonths}개월 이내</td><td>갱신 전세계약 체결일부터 갱신 계약 시작일(월세를 전세로 바꾼 경우 전환일)로부터 {WIN.renewMonths}개월 이내</td></tr>
+      <tr><th scope="row">HF 전세자금보증</th><td>잔금지급일과 주민등록 전입일 중 빠른 날 기준 {WIN.rentMonths}개월 이내</td><td>계약갱신일 기준 {WIN.renewMonths}개월 이내(주민등록 전입일부터 {WIN.rentMonths}개월 이상 지나야 함), 묵시적 갱신은 연장 개시일부터 {WIN.renewMonths}개월 이내</td></tr>
+    </tbody>
+  </table>
+  <p>자세한 보증 요건과 기한은 신청하는 은행에 문의하라고 원문이 안내합니다. 청년전용 보증부월세대출도 같은 {WIN.rentMonths}개월 규칙이지만 주거안정월세대출은 임대차계약서 만기일 이내라는 점이 달라서, 월세 대출은 <a href="/guide/youth-wolse-loan/">청년 월세 대출 두 가지</a>에서 따로 다룹니다.</p>
+
+  <GuideEntry topicId="housing-loans" />
+
+  <h2>{QA[1].q}</h2>
+  <p class="qa-lead">{QA[1].a}</p>
+  <p>기금포털의 이용절차 및 제출서류 안내를 {kdate(docs.verifiedOn)}에 내려받아 옮긴 목록입니다. 상품마다 조금씩 다르니 신청 전에 <a href={D.url} rel="noopener" target="_blank">버팀목전세자금 이용절차 및 제출서류</a>를 한 번 더 확인하세요.</p>
+  {D.docs.map((g) => (
+    <>
+      <h3>{g.group}</h3>
+      <ul>
+        {g.items.map((i) => <li>{i}</li>)}
+      </ul>
+    </>
+  ))}
+
+  <AdSlot />
+
+  <h2>{QA[2].q}</h2>
+  <p class="qa-lead">{QA[2].a}</p>
+  <ol>
+    <li><strong>{stepTitle(D.steps[0])}</strong> — 기금포털이나 은행 상담으로 대출 기본 정보를 확인합니다. 계약을 맺고 보증금의 {PAID}% 이상을 낸 뒤에 신청합니다.</li>
+    <li><strong>{stepTitle(D.steps[1])}</strong> — 기금e든든 홈페이지나 은행 방문으로 신청합니다. 기금e든든으로 비대면 신청했더라도 신청한 수탁은행 영업점을 방문해 신청을 마쳐야 합니다.</li>
+    <li><strong>{stepTitle(D.steps[2])}</strong> — 자산 정보를 모아 심사합니다.</li>
+    <li><strong>{stepTitle(D.steps[3])}</strong> — 신청할 때 적은 휴대폰 번호로 문자 메시지가 옵니다.</li>
+    <li><strong>{stepTitle(D.steps[4])}</strong> — 은행 영업점에 필요한 서류를 내고 소득심사와 담보물심사를 받습니다.</li>
+    <li><strong>{stepTitle(D.steps[5])}</strong> — 대출 가능 여부와 한도를 확인한 뒤 대출이 실행됩니다. 대출금은 임대인 계좌로 입금하는 것이 원칙입니다.</li>
+  </ol>
+  <p>수탁은행은 안내에 우리, 신한, 국민, 농협, 하나, 대구, 부산은행이 올라 있고, 부산은행과 iM뱅크는 지역 대출취급은행이라 신청인의 주민등록상 주소지와 취급 지점이 담당 권역 안에 있어야 합니다. 임차 대상 주택이 있는 도 안의 영업점에서 취급하는 것이 원칙이고, 신청한 뒤에는 수탁은행을 바꿀 수 없습니다. 대출 희망일은 신청일부터 최소 {X.desiredDaysAfterApply}일 뒤로 정할 수 있습니다.</p>
+  <p>은행 영업점으로 가야 하는 경우도 있습니다. 기금e든든에서 스크래핑 오류가 났거나 정보가 사실과 다른 경우, 임차중도금(잔금 포함) 대출 같은 일부 상품은 비대면 신청이 안 됩니다.</p>
+
+  <h2>{QA[3].q}</h2>
+  <p class="qa-lead">{QA[3].a}</p>
+  <p>신청 시기는 신규 계약과 같이 잔금일과 전입일 중 빠른 날부터 {WIN.rentMonths}개월, 갱신은 갱신일부터 {WIN.renewMonths}개월입니다. 합산 총소득이 연 {m(R.sixMonthsIncomeMax)} 이하인 사람은 두 경우 모두 {R.sixMonths}개월 이내까지 신청할 수 있다고 대환대출 안내에 적혀 있습니다. 대출 한도는 기존 전세자금대출 잔액 범위 안에서 전세금의 {B.ratioPct}%(2자녀 이상 가구는 {B.ratioPctBoost}%) 이내이며 버팀목의 호당 한도와 담보별 한도 중 작은 금액으로 정해집니다.</p>
+  <p>기금이 지원하는 전세자금 상품끼리는 대환이 안 되지만 신생아 특례 버팀목 대환대출 같은 예외가 있습니다. 제2금융권 전세자금대출 대환은 대상별로 요건이 따로 있어 이 글은 다루지 않았습니다. 은행 대출을 옮기기 전에 새 보증서가 나오는지부터 <a href={PAGES.beotimmokRefi} rel="noopener" target="_blank">대환대출 안내</a>와 은행 상담으로 확인하세요.</p>
+
+  <h2>{QA[4].q}</h2>
+  <p class="qa-lead">{QA[4].a}</p>
+  <p>갱신은 기존 임대차계약의 만기가 돌아와 맺은 계약을 원칙으로 합니다. 대출 기간 안내는 "{B.term}"입니다. 연장할 때마다 최초 대출금이나 직전 연장 때 잔액의 {X.repayPct}% 이상을 갚지 않으면 가산금리({yr(X.surchargePct)}, 대출기간이 1년 이하이면 {yr(X.surchargeUnder1yPct)})가 붙습니다. 연장 때는 임대차계약서, 주민등록등본, 등기사항전부증명서로 계약기간과 보증금, 계속 거주 여부를 확인하고 무주택 여부와 기금 중복대출 여부도 다시 봅니다. 갱신 전에 집주인에게 알릴 기한은 <a href="/guide/hug-jeonse-checklist/">HUG 전세대출 체크리스트</a>의 갱신거절 통지 날짜를 참고하세요.</p>
+
+  <h2>신청 전에 확인할 것</h2>
+  <ul>
+    <li>기한은 잔금일과 전입일 중 빠른 날부터 셉니다. 전입신고를 먼저 했다면 전입일이 기준입니다.</li>
+    <li>보증금의 {PAID}% 이상을 낸 뒤에만 신청할 수 있습니다. 계약만 맺고 계약금을 내기 전에는 신청이 안 됩니다.</li>
+    <li>소득 요건은 상품마다 다릅니다. 일반 버팀목은 부부합산 {m(B.income.max)} 이하이고, 자녀 둘 이상이면 {m(B.income.twoChildMax!)}, 신혼이면 {m(B.income.newlywedMax!)} 이하입니다.</li>
+    <li>대출 후에도 주택을 취득하면 대출금을 갚아야 합니다. 유주택 세대원이 전입하거나 유주택자와 혼인해도 주택 취득으로 봅니다.</li>
+  </ul>
+  <p>청년 가구는 <a href="/guide/youth-beotimmok-jeonse/">청년 버팀목 전세대출 조건</a>, 신혼부부는 <a href="/guide/newlywed-jeonse-loan/">신혼부부 전세대출 조건</a>, 출산 가구는 <a href="/guide/newborn-special-loan/">신생아 특례대출 조건</a>에서 상품별 조건을 볼 수 있습니다.</p>
+
+  <HousingLoanRelated slug="beotimmok-apply-deadline" />
+</GuideLayout>

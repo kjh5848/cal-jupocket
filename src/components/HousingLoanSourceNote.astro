@@ -1,0 +1,28 @@
+---
+/**
+ * 전월세 대출 가이드 글 위쪽의 출처 줄 — 비공식 안내라는 것, 원문 확인일, 기금포털 해당 상품 페이지.
+ * 색 띠나 상자를 두지 않고 본문 글자 크기의 한 단락으로만 둔다.
+ */
+import { VERIFIED_ON, kdate } from "../lib/housing-loan-guides";
+
+interface Props {
+  /** 근거로 쓴 기금포털 페이지 */
+  sources: { label: string; href: string }[];
+}
+const { sources } = Astro.props;
+---
+
+<p class="hl-note">
+  JU포켓이 만든 비공식 안내이고, 주택도시기금이나 은행이 아닙니다. {kdate(VERIFIED_ON)}에 주택도시기금 기금포털 원문과 맞춰 보았습니다. 출처:
+  {sources.map((s, i) => (<>{i > 0 ? " · " : " "}<a href={s.href} rel="noopener" target="_blank">{s.label}</a></>))}.
+  실제로 받을 수 있는지와 금리는 은행과 보증기관 심사로 정해집니다.
+</p>
+
+<style>
+  .hl-note {
+    margin: 0.75rem 0 1rem;
+    font-size: var(--t-sm);
+    line-height: 1.7;
+    color: var(--muted);
+  }
+</style>

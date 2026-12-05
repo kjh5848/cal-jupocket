@@ -352,6 +352,13 @@ export const clusters: Cluster[] = [
       { href: "/guide/hug-jeonse-checklist/", title: "HUG 전세대출 체크리스트 — 계약일·잔금일·만료일을 넣으면 신고·보증·갱신 통지 날짜가 나옵니다", kind: "guide", icon: "checklist" },
       { href: "/guide/hug-jeonse-guarantee-calculator/", title: "HUG 전세보증 가능 여부 계산기", kind: "calc", icon: "calculator", blurb: "공시가격·보증금·근저당 → 보증한도·가입 가능 여부(추산)" },
       { href: "/guide/jeonse-special-clauses/", title: "전세 계약서 특약 문구 — 표준계약서에 인쇄된 6가지와 넣으면 안 되는 것", kind: "guide", icon: "checklist" },
+      // 전월세 대출 가이드 6편(2026-12-05) — 대출 찾기로 이어지는 상품별 글
+      { href: "/guide/newborn-special-loan/", title: "신생아 특례대출 조건 — 소득 1억3천만원(맞벌이 2억원), 출산 2년 안, 버팀목 한도 2억4천만원·디딤돌 4억원", kind: "guide", icon: "checklist" },
+      { href: "/guide/didimdol-loan-conditions/", title: "디딤돌대출 조건 — 만 30세 미만 단독세대주는 빠지고, 소득 6천만원·집값 5억원·한도 2억원에서 시작합니다", kind: "guide", icon: "checklist" },
+      { href: "/guide/youth-beotimmok-jeonse/", title: "청년 버팀목 전세대출 조건 — 만 34세까지, 소득 5천만원, 보증금 3억원 이하, 한도 1억5천만원", kind: "guide", icon: "checklist" },
+      { href: "/guide/newlywed-jeonse-loan/", title: "신혼부부 전세대출 조건 — 소득 7,500만원을 넘어도 신청인 한 사람이 5천만원 이하면 됩니다", kind: "guide", icon: "checklist" },
+      { href: "/guide/beotimmok-apply-deadline/", title: "버팀목 전세대출 신청기간과 서류 — 잔금일·전입일 중 빠른 날부터 3개월, 갱신과 은행 대출 대환", kind: "guide", icon: "checklist" },
+      { href: "/guide/youth-wolse-loan/", title: "청년 월세 대출 두 가지 — 청년전용 보증부월세대출과 주거안정월세대출의 대상·한도·금리 비교", kind: "guide", icon: "checklist" },
       { href: "/tools/housing-loan-finder/", title: "전월세 대출 찾기", kind: "calc", icon: "checklist", blurb: "나이·혼인·소득·순자산·보증금 → 신혼·청년·신생아 전세·월세·구입 대출 9가지 중 조건에 맞아 보이는 곳" },
     ],
   },
@@ -397,6 +404,12 @@ export const clusters: Cluster[] = [
  * 글을 추가하면 맨 앞에 href를 넣는다.
  */
 export const recent: string[] = [
+  "/guide/youth-wolse-loan/",
+  "/guide/beotimmok-apply-deadline/",
+  "/guide/newlywed-jeonse-loan/",
+  "/guide/youth-beotimmok-jeonse/",
+  "/guide/didimdol-loan-conditions/",
+  "/guide/newborn-special-loan/",
   "/guide/jeonse-special-clauses/",
   "/guide/hug-jeonse-guarantee-calculator/",
   "/guide/hug-jeonse-checklist/",
