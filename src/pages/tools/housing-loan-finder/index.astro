@@ -15,7 +15,8 @@ import AdSenseHead from "../../../components/AdSenseHead.astro";
 import SiteHeader from "../../../components/SiteHeader.astro";
 import SiteFooter from "../../../components/SiteFooter.astro";
 import GuideChat from "../../../components/GuideChat.astro";
-import { DATA, PRODUCTS, docsFor, limitSummary, rateText, regionalByRegion, targetLine } from "../../../lib/housing-loans";
+import supportIndex from "../../../../public/data/housing-support/index.json";
+import { DATA, PRODUCTS, docsFor, limitSummary, rateText, targetLine } from "../../../lib/housing-loans";
 import bank from "../../../lib/housing-loan-answers.json";
 import "../../../styles/global.css";
 
@@ -140,19 +141,18 @@ const faqLd = {
       </ul>
 
       <h2>우리 지역 추가 지원</h2>
-      <p>{DATA.regionalNote}</p>
-      {regionalByRegion().map((g) => (
-        <>
-          <h3>{g.region}</h3>
-          <ul>
-            {g.items.map((r) => (
-              <li>
-                <a href={r.url} target="_blank" rel="noopener noreferrer">{r.name}</a> — {r.who}
-              </li>
-            ))}
-          </ul>
-        </>
-      ))}
+      <p>
+        시·도와 시·군·구가 따로 운영하는 지원이 많아요. 이 도구는 결과 아래에 "우리 지역 추가 지원"을 띄워, 고른 지역의 전세·월세·집 구입 관련 지원을 목록으로 보여 줘요.
+        정부24(보조금24)에 올라온 약 {supportIndex.totalListed.toLocaleString("ko-KR")}건 가운데 전세·월세·주거비·이사비·중개보수·대출이자·임대주택 같은 주거 지원
+        {supportIndex.total}건(전국 {supportIndex.nation}건)을 골라 두었고, {supportIndex.fetchedAt}에 받아 왔어요.
+      </p>
+      <ul>
+        <li>고른 시군구에 걸리는 지원을 먼저, 그다음 시·도 단위 지원을 보여 줘요. 같은 묶음 안에서는 정부24 수정일이 최근인 것부터예요.</li>
+        <li>전국에 걸치는 지원은 접어 두고, 펼칠 때만 불러와요. 집 구입을 고르면 시·도 단위까지만 보여 줘요(시군구를 묻지 않아요).</li>
+        <li>항목마다 이름·소관기관·지원내용 한 줄·신청 기한과 정부24 원문 링크만 담았어요. 신청 기간과 조건은 바뀔 수 있으니 원문에서 확인하세요.</li>
+        <li>JU포켓이 자격을 판단한 목록이 아니에요. 어떤 지원이 맞는지는 해당 기관이 정해요.</li>
+      </ul>
+      <p class="meta">출처: 행정안전부 대한민국 공공서비스(혜택) 정보(정부24 보조금24) · 받아 온 날 {supportIndex.fetchedAt}</p>
 
       <p class="meta">
         출처: {DATA.sourceName} 각 상품 대출안내 · 확인일 {DATA.verifiedOn}. 법·기준이 바뀌면 달라질 수 있으니 신청 전에 공식 안내를 다시 확인하세요.

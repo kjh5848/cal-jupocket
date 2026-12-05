@@ -12,7 +12,7 @@ import answersRaw from "./housing-loan-answers.json";
 import { TERMS } from "./housing-loan-terms";
 import { scheduleFor } from "./housing-loan-schedule";
 import { SIDO, sigunguByCode, sigunguOf, sidoOfSigungu } from "../data/sigungu";
-import { answerLabel, formatManwon, formatWonAsManwon, visibleSteps, type Answers, type DocGuide, type MarketRequest, type Option, type QaConfig, type Result, type Section, type Step, type Topic } from "./guide-engine";
+import { answerLabel, formatManwon, formatWonAsManwon, visibleSteps, type Answers, type DocGuide, type MarketRequest, type Option, type QaConfig, type Result, type Section, type Step, type SupportRequest, type Topic } from "./guide-engine";
 
 type Region<T = number> = { capital: T; other: T };
 
@@ -807,6 +807,18 @@ function market(a: Answers): MarketRequest | null {
   return { sgg: g.code, kind: a.kind, name: g.name, ...(typeof a.deposit === "number" ? { deposit: a.deposit } : {}) };
 }
 
+/** "우리 지역 추가 지원" — 시도를 골랐을 때. 전세·월세는 시군구까지, 집 구입은 시도까지만 */
+function support(a: Answers): SupportRequest | null {
+  const kind = a.kind;
+  if (kind !== "jeonse" && kind !== "wolse" && kind !== "buy") return null;
+  const sidoName = sidoOf(a);
+  const s = SIDO.find((x) => x.name === sidoName);
+  if (!s) return null;
+  const g = kind === "buy" ? undefined : sigunguByCode(a.sgg);
+  const fallback = after(a).find((x) => x.id === "regional") ?? null;
+  return { sido: s.name, sidoCode: s.code, kind, ...(g && g.sido === s.name ? { sgg: g.code, sggName: g.name } : {}), fallback };
+}
+
 /** 질문 수 범위 — 무주택이 아니라 바로 끝나는 경우를 뺀, 보통 흐름의 최소·최대 */
 function questionRange(): [number, number] {
   let lo = Infinity;
@@ -835,7 +847,7 @@ export function after(a: Answers): Section[] {
   const sido = sidoOf(a);
   const reg = regionalFor(sido);
   if (reg.length) {
-    out.push({ title: `${String(sido)} 추가 지원`, note: DATA.regionalNote, items: reg.map((r) => ({ text: r.name, sub: r.who, url: r.url })) });
+    out.push({ id: "regional", title: `${String(sido)} 추가 지원`, note: DATA.regionalNote, items: reg.map((r) => ({ text: r.name, sub: r.who, url: r.url })) });
   }
   out.push({ title: "공통 조건", items: DATA.common.map((t) => ({ text: t })) });
   return out;
@@ -892,6 +904,7 @@ export const housingLoans: Topic = {
   evaluate,
   after,
   market,
+  support,
   summary,
   todo,
   nearest,

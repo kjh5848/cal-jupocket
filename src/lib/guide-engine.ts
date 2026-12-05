@@ -74,6 +74,8 @@ export interface Result {
 }
 
 export interface Section {
+  /** 화면이 다른 구역으로 바꿔 끼울 때 가리키는 이름(예: regional) */
+  id?: string;
   title: string;
   note?: string;
   items: { text: string; sub?: string; url?: string }[];
@@ -152,6 +154,23 @@ export interface Schedule {
 }
 
 /** 지역 실거래 구역에 필요한 값 */
+/**
+ * 결과 아래 "우리 지역 추가 지원" 구역에 쓸 값. 시도 파일(정적, 같은 출처)을 받아 고른다 — 서버로 답이 가지 않는다.
+ * 파일을 못 받으면 fallback(손으로 넣은 목록)을 대신 보여 준다.
+ */
+export interface SupportRequest {
+  /** 시도 짧은 이름(서울·경남 …) */
+  sido: string;
+  /** 시도 코드 두 자리 */
+  sidoCode: string;
+  /** 시군구 5자리. 시군구를 묻지 않는 흐름(집 구입)에서는 없다 */
+  sgg?: string;
+  /** 화면에 보일 시군구 이름 */
+  sggName?: string;
+  kind: "jeonse" | "wolse" | "buy";
+  fallback: Section | null;
+}
+
 export interface MarketRequest {
   /** 시군구 5자리 */
   sgg: string;
@@ -190,6 +209,8 @@ export interface Topic {
    * 서버로 가는 것은 sgg·kind 둘뿐이다. deposit(내가 넣은 보증금, 만원)은 브라우저 안에서 비교에만 쓴다.
    */
   market?(answers: Answers): MarketRequest | null;
+  /** 결과 아래 "우리 지역 추가 지원" 구역에 쓸 값. 지역을 모르면 null */
+  support?(answers: Answers): SupportRequest | null;
   /** 결과 맨 위에 보일 "내 답 요약" 줄들 */
   summary?(answers: Answers): string[];
   /** 결과 맨 위에 보일 "지금 할 일". 맞아 보이거나 확인이 필요한 결과가 있을 때만 쓴다 */

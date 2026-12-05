@@ -18,7 +18,8 @@
     "report": "node social/report.mjs",
     "seo:index": "node social/index-status.mjs",
     "seo:gaps": "node social/ctr-gaps.mjs",
-    "indexnow": "node social/indexnow.mjs"
+    "indexnow": "node social/indexnow.mjs",
+    "support:fetch": "node scripts/fetch-housing-support.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",

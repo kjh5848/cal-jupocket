@@ -626,6 +626,42 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   .gc-market-out[hidden] {
     display: none;
   }
+  /* 우리 지역 추가 지원 */
+  .gc-support[hidden] {
+    display: none;
+  }
+  .gc-sup-list {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .gc-sup-item {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.6rem 0.7rem;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+  }
+  .gc-sup-item p {
+    margin: 0;
+  }
+  .gc-sup-name {
+    font-weight: 700;
+  }
+  .gc-sup-what {
+    font-size: var(--t-sm);
+  }
+  .gc-sup-nation > summary {
+    cursor: pointer;
+    padding: 0.4rem 0.2rem;
+  }
+  .gc-sup-body {
+    display: grid;
+    gap: 0.5rem;
+  }
   .gc-table-wrap {
     overflow-x: auto;
   }

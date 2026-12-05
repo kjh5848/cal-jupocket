@@ -639,3 +639,19 @@ describe("시군구 자료(data/sigungu)", () => {
     expect(sidoOfSigungu("nope")).toBeUndefined();
   });
 });
+
+describe("우리 지역 추가 지원 요청(support)", () => {
+  it("전세·월세는 시군구까지, 집 구입은 시도까지만 넘긴다", () => {
+    const j = housingLoans.support!(ans({ kind: "jeonse", sido: "서울", sgg: "11680" }));
+    expect(j).toMatchObject({ sido: "서울", sidoCode: "11", sgg: "11680", sggName: "강남구", kind: "jeonse" });
+    expect(j!.fallback?.id).toBe("regional");
+    const b = housingLoans.support!(ans({ kind: "buy", sido: "서울", sgg: "11680" }));
+    expect(b).toMatchObject({ sido: "서울", sidoCode: "11", kind: "buy" });
+    expect(b!.sgg).toBeUndefined();
+  });
+  it("시도가 없거나 목록 밖이면 null, 시도와 다른 시군구는 무시한다", () => {
+    expect(housingLoans.support!(ans({ sido: undefined, sgg: undefined }))).toBeNull();
+    expect(housingLoans.support!(ans({ kind: "wolse", sido: "other" }))).toBeNull();
+    expect(housingLoans.support!(ans({ kind: "wolse", sido: "부산", sgg: "11680" }))!.sgg).toBeUndefined();
+  });
+});

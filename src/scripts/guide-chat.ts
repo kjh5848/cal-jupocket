@@ -9,8 +9,10 @@
  * 답·날짜·질문 글은 이 브라우저 안에서만 쓴다(localStorage 에는 앞 질문의 답만). 서버로 보내지 않는다. 계산은 전부 브라우저 안이다.
  * 예외 하나: 결과 아래 "이 지역 최근 실거래"(주제가 market 을 내면)를 사용자가 눌렀을 때만 시군구 코드와 전세·월세 구분을 워커(api)에 보내
  * 집계를 받아 온다(누르기 전에는 부르지 않는다). 보증금·소득 같은 답은 보내지 않고, 보증금 비교는 이 브라우저 안에서만 한다.
+ * 또 하나: 결과 아래 "우리 지역 추가 지원"(주제가 support 를 내면)은 같은 출처의 정적 파일(/data/housing-support/<시도코드>.json)을 읽을 뿐이라 서버로 답이 가지 않는다.
  * 집계는 이벤트 이름과 주제 id(k)만 보낸다: guide_result · guide_schedule · guide_answer · guide_miss · guide_helpful · guide_unhelpful ·
- * guide_unhelpful_why(k = 주제 id + 이유 id) · guide_market_open(k = 주제 id). 입력값은 절대 넣지 않는다. 답변 id 는 분석 도구(GA4)에만 간다.
+ * guide_unhelpful_why(k = 주제 id + 이유 id) · guide_market_open(k = 주제 id) · guide_support_open(k = 주제 id) · guide_support_click(k = 주제 id.more|link|nation).
+ * 입력값은 절대 넣지 않는다. 답변 id 는 분석 도구(GA4)에만 간다.
  */
 import { guideTopics } from "../lib/guide-topics";
 import { toDay } from "../lib/date-calc";
@@ -42,13 +44,20 @@ import {
   type ScheduleResult,
   type Section,
   type Step,
+  type SupportRequest,
   type Topic,
 } from "../lib/guide-engine";
 import { PUSH_API } from "../data/push";
 import {
+  NATION_URL, SHOW_FIRST, SUPPORT_NOTES, countLine, parseSupportFile, pickNation, pickSupport, supportSourceLine, supportUrl,
+  type SupportFile, type SupportItem,
+} from "../lib/housing-support";
+import {
   FAIL_TEXT, NOTES, TYPES, TYPE_LABEL, byMonthText, compareLine, comparable, dateText, endpoint, failKind, hasValues, isEmpty, openLabel, parseStats, periodText, pickBand, rangeText, totalText,
   type BandStat, type FailKind, type HouseType, type RentStatsResponse,
 } from "../lib/rent-market";
+
+const supportCache = new Map<string, Promise<SupportFile | null>>();
 
 const isSelf = (() => {
   try {
@@ -58,7 +67,7 @@ const isSelf = (() => {
   }
 })();
 
-type EventName = "guide_result" | "guide_market_open" | "guide_schedule" | "guide_answer" | "guide_miss" | "guide_helpful" | "guide_unhelpful" | "guide_unhelpful_why";
+type EventName = "guide_result" | "guide_market_open" | "guide_support_open" | "guide_support_click" | "guide_schedule" | "guide_answer" | "guide_miss" | "guide_helpful" | "guide_unhelpful" | "guide_unhelpful_why";
 
 /** 횟수만 센다 — 이벤트 이름과 주제 id(k)만 보내고, 답·날짜·질문 글은 어디에도 싣지 않는다. 운영자 본인·개발용 주소는 세지 않는다 */
 function track(name: EventName, k: string, extra: Record<string, string> = {}): void {
@@ -900,6 +909,152 @@ function mount(root: HTMLElement): void {
     return box;
   }
 
+  /**
+   * "우리 지역 추가 지원" — 결과가 나오면 그 시도의 정적 파일 하나만 받아 시군구 → 시도 순으로 보여 준다(처음 5건, 더 보기).
+   * 전국 제도는 접어 두고, 펼칠 때 그 파일을 받는다. 파일을 못 받으면 주제가 준 fallback(손으로 넣은 목록)을 보여 주고, 그것도 없으면 구역을 숨긴다.
+   * 목록과 정부24 링크만 보여 준다 — 자격 판정은 하지 않는다.
+   */
+  type SupportStage = "loading" | "ok" | "fail";
+  const support: { key: string; stage: SupportStage; file: SupportFile | null; nation: SupportFile | null; nationStage: "closed" | "loading" | "ok" | "fail"; more: boolean; opened: boolean } = {
+    key: "", stage: "loading", file: null, nation: null, nationStage: "closed", more: false, opened: false,
+  };
+
+  async function fetchSupportFile(url: string): Promise<SupportFile | null> {
+    let p = supportCache.get(url);
+    if (!p) {
+      p = (async () => {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 15_000);
+        try {
+          const res = await fetch(url, { signal: ctl.signal });
+          return res.ok ? parseSupportFile(await res.json().catch(() => null)) : null;
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      })();
+      supportCache.set(url, p);
+      void p.then((f) => {
+        if (!f) supportCache.delete(url); // 실패는 기억하지 않는다 — 다시 결과를 보면 다시 시도
+      });
+    }
+    return p;
+  }
+
+  function supportItem(it: SupportItem): HTMLElement {
+    const li = h("li", "gc-sup-item");
+    li.append(h("p", "gc-sup-name", it.name), h("p", "gc-hint", it.org));
+    if (it.what) li.append(h("p", "gc-sup-what", it.what));
+    if (it.deadline) li.append(h("p", "gc-hint", `신청 기한: ${it.deadline}`));
+    const a = link(SUPPORT_NOTES.linkLabel, it.url);
+    a.addEventListener("click", () => track("guide_support_click", `${T.id}.link`));
+    const p = h("p", "gc-sup-link");
+    p.append(a);
+    li.append(p);
+    return li;
+  }
+
+  function supportSection(req: SupportRequest): HTMLElement {
+    const key = `${req.sidoCode}|${req.sgg ?? ""}|${req.kind}`;
+    if (support.key !== key) {
+      support.key = key;
+      support.stage = "loading";
+      support.file = null;
+      support.nation = null;
+      support.nationStage = "closed";
+      support.more = false;
+      support.opened = false;
+    }
+    const box = h("section", "gc-sec gc-support");
+    box.setAttribute("aria-label", "우리 지역 추가 지원");
+    box.setAttribute("aria-live", "polite");
+
+    const paint = () => {
+      box.replaceChildren();
+      box.hidden = false;
+      if (support.stage === "fail") {
+        if (req.fallback) box.append(...sectionBox(req.fallback).childNodes);
+        else box.hidden = true;
+        return;
+      }
+      box.append(h("h3", "gc-sec-title", "우리 지역 추가 지원"));
+      if (support.stage === "loading" || !support.file) {
+        box.append(h("p", "gc-hint", "불러오는 중이에요."));
+        return;
+      }
+      const pick = pickSupport(support.file.items, { sgg: req.sgg, kind: req.kind });
+      const list = [...pick.local, ...pick.sido];
+      box.append(h("p", "gc-hint", countLine({ localName: req.sgg ? req.sggName : undefined, nLocal: pick.local.length, sidoName: req.sido, nSido: pick.sido.length })));
+      if (!support.opened && list.length) {
+        support.opened = true;
+        track("guide_support_open", T.id);
+      }
+      if (!list.length) box.append(h("p", "gc-hint", "이 지역에서 골라 둔 지원이 아직 없어요. 아래 전국 지원이나 정부24에서 직접 찾아 보세요."));
+      else {
+        const ul = h("ul", "gc-list gc-sup-list");
+        for (const it of support.more ? list : list.slice(0, SHOW_FIRST)) ul.append(supportItem(it));
+        box.append(ul);
+      }
+      if (list.length > SHOW_FIRST && !support.more) {
+        const more = h("button", "gc-action", `더 보기 (${list.length - SHOW_FIRST}건)`);
+        more.type = "button";
+        more.addEventListener("click", () => {
+          support.more = true;
+          track("guide_support_click", `${T.id}.more`);
+          paint();
+        });
+        box.append(more);
+      }
+      // 전국 지원 — 접어 두고, 펼칠 때 받는다
+      const det = h("details", "gc-sup-nation");
+      det.append(h("summary", undefined, "전국 지원 보기"));
+      det.open = support.nationStage !== "closed";
+      const body = h("div", "gc-sup-body");
+      det.append(body);
+      const paintNation = () => {
+        body.replaceChildren();
+        if (support.nationStage === "loading") body.append(h("p", "gc-hint", "불러오는 중이에요."));
+        else if (support.nationStage === "fail") body.append(h("p", "gc-hint", "전국 지원을 불러오지 못했어요. 정부24에서 직접 찾아 보세요."));
+        else if (support.nationStage === "ok" && support.nation) {
+          const nl = pickNation(support.nation.items, { kind: req.kind });
+          body.append(h("p", "gc-hint", `전국 지원 ${nl.length}건`));
+          const nul = h("ul", "gc-list gc-sup-list");
+          for (const it of nl) nul.append(supportItem(it));
+          body.append(nul);
+        }
+      };
+      det.addEventListener("toggle", () => {
+        if (!det.open || support.nationStage !== "closed") return;
+        track("guide_support_click", `${T.id}.nation`);
+        support.nationStage = "loading";
+        paintNation();
+        void fetchSupportFile(NATION_URL).then((f) => {
+          support.nation = f;
+          support.nationStage = f ? "ok" : "fail";
+          paintNation();
+        });
+      });
+      paintNation();
+      box.append(det);
+      box.append(
+        h("p", "gc-card-foot", supportSourceLine(support.file.fetchedAt)),
+        h("p", "gc-hint", SUPPORT_NOTES.changes),
+        h("p", "gc-hint", SUPPORT_NOTES.notJudged),
+      );
+    };
+    paint();
+    if (support.stage === "loading") {
+      void fetchSupportFile(supportUrl(req.sidoCode)).then((f) => {
+        if (support.key !== key) return;
+        support.file = f;
+        support.stage = f ? "ok" : "fail";
+        paint();
+      });
+    }
+    return box;
+  }
+
   /** 결과 아래에서 쓰는 처음부터 다시 */
   function doReset(): void {
     answers = {};
@@ -1001,7 +1156,14 @@ function mount(root: HTMLElement): void {
     // 이 지역 최근 실거래 — 전월세이고 시군구를 골랐을 때만. 접힌 버튼만 보이고 누르기 전에는 서버를 부르지 않는다
     const mk = T.market?.(answers) ?? null;
     if (mk) log.append(marketSection(mk));
-    for (const s of T.after?.(answers) ?? []) log.append(sectionBox(s));
+    // 우리 지역 추가 지원 — 주제가 support 를 내면 정적 파일로 만든 구역이 손으로 넣은 지역 목록(id regional)을 대신한다
+    const sp = T.support?.(answers) ?? null;
+    const spBox = sp ? supportSection(sp) : null;
+    if (spBox) log.append(spBox);
+    for (const s of T.after?.(answers) ?? []) {
+      if (spBox && s.id === "regional") continue;
+      log.append(sectionBox(s));
+    }
     scheduleSection();
   }
 
