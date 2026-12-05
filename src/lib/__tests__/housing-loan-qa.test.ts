@@ -12,7 +12,7 @@ const M = (won: number) => won / 10_000;
 const m = formatWonAsManwon;
 
 function ans(over: Answers = {}): Answers {
-  return { kind: "jeonse", homeless: "yes", birthWithin2y: "no", age: 30, marital: "married", children: "0", income: 3000, dualIncome: "no", asset: "rent", sido: "서울", deposit: 10000, ...over };
+  return { kind: "jeonse", homeless: "yes", birthWithin2y: "no", age: 30, marital: "married", children: "0", income: 3000, dualIncome: "no", asset: "rent", sido: "서울", sgg: "11680", deposit: 10000, ...over };
 }
 const BUY = { kind: "buy", price: 30000, firstHome: "no" } as const;
 const WOLSE = { kind: "wolse", deposit: 5000, monthlyRent: 50 } as const;
@@ -415,7 +415,7 @@ describe("U8·U9 — 숫자 입력은 글자가 섞이면 받지 않고 이유�
 
 describe("U10 — 혼인 상태를 고치면 소득을 다시 묻는다", () => {
   it("dependents: marital → income·applicantIncome", () => {
-    expect(housingLoans.dependents).toEqual({ marital: ["income", "applicantIncome"] });
+    expect(housingLoans.dependents).toEqual({ marital: ["income", "applicantIncome"], sido: ["sgg"] });
     const a = ans({ ...NW, income: 9000, applicantIncome: 4800 });
     const after = clearDependents(housingLoans, { ...a, marital: "single" }, "marital");
     expect(after.income).toBeUndefined();

@@ -590,11 +590,149 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   .gc-confirm p {
     margin: 0;
   }
+  /* 목록 선택(시도·시군구) */
+  .gc-select select,
+  .gc-compare select {
+    flex: 1 1 10rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 0.6rem;
+    font: inherit;
+    font-size: max(16px, 1rem);
+    color: var(--text);
+    background: var(--gc-bubble);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+  }
+  .gc-select select[aria-invalid="true"] {
+    border-color: var(--chart-loss);
+  }
+  .gc-find {
+    min-height: 44px;
+    padding: 0 0.7rem;
+    font: inherit;
+    font-size: max(16px, 1rem);
+    color: var(--text);
+    background: var(--gc-bubble);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+  }
+  /* 이 지역 최근 실거래 */
+  .gc-market-btn {
+    justify-self: start;
+  }
+  .gc-market-btn[aria-expanded="true"] {
+    box-shadow: inset 0 0 0 2px var(--brand);
+  }
+  .gc-market-btn:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+  .gc-market-out {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .gc-market-out[hidden] {
+    display: none;
+  }
+  .gc-table-wrap {
+    overflow-x: auto;
+  }
+  .gc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .gc-table caption {
+    padding-bottom: 0.3rem;
+    font-weight: 700;
+    text-align: left;
+  }
+  .gc-table th,
+  .gc-table td {
+    padding: 0.4rem 0.5rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--rule);
+  }
+  .gc-table thead th {
+    font-size: var(--t-xs);
+    color: var(--gc-sub);
+  }
+  .gc-table tbody th {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .gc-table td small {
+    display: block;
+    color: var(--gc-sub);
+  }
+  .gc-few {
+    color: var(--gc-sub);
+  }
+  .gc-compare {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .gc-compare-line {
+    min-height: 1.4em;
+    margin: 0;
+    font-weight: 700;
+  }
   /* 말풍선 안에 든 평가·용어 상자는 들여쓰지 않는다 */
   .gc-body .gc-fb {
     margin-left: 0;
     padding: 0.5rem 0 0;
     background: none;
+  }
+  @media (max-width: 40rem) {
+    /* 좁은 화면: 표를 면적 구간마다 한 덩어리로 쌓는다 */
+    .gc-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .gc-table,
+    .gc-table tbody,
+    .gc-table tr {
+      display: block;
+    }
+    .gc-table tr {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .gc-table th,
+    .gc-table td {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.15rem 0;
+      border: 0;
+      text-align: right;
+    }
+    .gc-table tbody th {
+      justify-content: flex-start;
+      font-size: 1rem;
+      text-align: left;
+    }
+    .gc-table td::before {
+      content: attr(data-label);
+      flex: none;
+      color: var(--gc-sub);
+      text-align: left;
+    }
+    .gc-table td.gc-few::before {
+      content: none;
+    }
+    .gc-table td {
+      flex-wrap: wrap;
+    }
+    .gc-table td small {
+      flex: 1 0 100%;
+    }
   }
   @media (max-width: 30rem) {
     .gc-results,

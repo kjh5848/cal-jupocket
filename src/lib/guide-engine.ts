@@ -23,10 +23,14 @@ export interface Step {
   id: string;
   /** 질문 문구. 앞 답에 따라 달라지면 함수 */
   text: string | ((a: Answers) => string);
-  kind: "choice" | "number" | "date";
+  /** select: 선택지가 많을 때 쓰는 목록(시도·시군구 등). 뜻은 choice 와 같다 */
+  kind: "choice" | "number" | "date" | "select";
   /** 질문 밑에 작게 붙는 설명. 앞 답에 따라 달라지면 함수 */
   hint?: string | ((a: Answers) => string);
-  options?: Option[];
+  /** choice·select 의 선택지. 앞 답에 따라 달라지면 함수(예: 고른 시도의 시군구) */
+  options?: Option[] | ((a: Answers) => Option[]);
+  /** select: 아직 고르지 않았을 때 목록 맨 위에 보이는 글 */
+  placeholder?: string;
   /** number: 입력 칸 옆에 붙는 단위 글자("만원", "세") */
   unit?: string;
   /** number: "manwon" 이면 입력 옆에 "3억 2,000만원" 처럼 읽기 쉽게 보여 준다 */
@@ -147,6 +151,17 @@ export interface Schedule {
   compute(a: Answers, today: number): ScheduleResult;
 }
 
+/** 지역 실거래 구역에 필요한 값 */
+export interface MarketRequest {
+  /** 시군구 5자리 */
+  sgg: string;
+  kind: "jeonse" | "wolse";
+  /** 화면에 보일 지역 이름("강남구") */
+  name: string;
+  /** 사용자가 넣은 보증금(만원). 없으면 비교는 생략 */
+  deposit?: number;
+}
+
 export interface Topic {
   id: string;
   title: string;
@@ -170,6 +185,11 @@ export interface Topic {
   intro?: string;
   /** 앞 질문의 답이 바뀌면 다시 물어야 하는 질문들 { 바뀐 질문 id: [지울 질문 id] } */
   dependents?: Record<string, string[]>;
+  /**
+   * 결과 아래 "이 지역 최근 실거래" 구역에 쓸 값. 전세·월세이고 시군구를 골랐을 때만 낸다(없으면 null = 구역을 띄우지 않는다).
+   * 서버로 가는 것은 sgg·kind 둘뿐이다. deposit(내가 넣은 보증금, 만원)은 브라우저 안에서 비교에만 쓴다.
+   */
+  market?(answers: Answers): MarketRequest | null;
   /** 결과 맨 위에 보일 "내 답 요약" 줄들 */
   summary?(answers: Answers): string[];
   /** 결과 맨 위에 보일 "지금 할 일". 맞아 보이거나 확인이 필요한 결과가 있을 때만 쓴다 */
@@ -200,10 +220,15 @@ export function stepHint(step: Step, answers: Answers): string {
   return typeof step.hint === "function" ? step.hint(answers) : (step.hint ?? "");
 }
 
-/** 이 값이 질문에 맞는 답인지. 맞으면 정리한 값, 아니면 null */
-export function normalizeAnswer(step: Step, raw: unknown): AnswerValue | null {
-  if (step.kind === "choice") {
-    return typeof raw === "string" && step.options?.some((o) => o.value === raw) ? raw : null;
+/** 지금 보일 선택지(앞 답에 따라 달라지는 질문이면 그 답으로) */
+export function stepOptions(step: Pick<Step, "options">, answers: Answers = {}): Option[] {
+  return typeof step.options === "function" ? step.options(answers) : (step.options ?? []);
+}
+
+/** 이 값이 질문에 맞는 답인지. 맞으면 정리한 값, 아니면 null. answers: 선택지가 앞 답에 달린 질문(select)에 필요하다 */
+export function normalizeAnswer(step: Step, raw: unknown, answers: Answers = {}): AnswerValue | null {
+  if (step.kind === "choice" || step.kind === "select") {
+    return typeof raw === "string" && stepOptions(step, answers).some((o) => o.value === raw) ? raw : null;
   }
   if (step.kind === "date") {
     const s = typeof raw === "string" ? raw.trim() : "";
@@ -266,7 +291,7 @@ export function sanitizeAnswers(topic: Pick<Topic, "steps">, saved: unknown): An
   for (const s of topic.steps) {
     if (s.when && !s.when(out)) continue;
     if (!(s.id in src)) continue;
-    const v = normalizeAnswer(s, src[s.id]);
+    const v = normalizeAnswer(s, src[s.id], out);
     if (v !== null) out[s.id] = v;
   }
   return out;
@@ -300,8 +325,8 @@ export function formatManwon(man: number): string {
 export const formatWonAsManwon = (won: number): string => formatManwon(Math.floor(won / 10_000));
 
 /** 답을 말풍선에 보일 글로 */
-export function answerLabel(step: Step, value: AnswerValue): string {
-  if (step.kind === "choice") return step.options?.find((o) => o.value === value)?.label ?? String(value);
+export function answerLabel(step: Step, value: AnswerValue, answers: Answers = {}): string {
+  if (step.kind === "choice" || step.kind === "select") return stepOptions(step, answers).find((o) => o.value === value)?.label ?? String(value);
   if (step.kind === "date") return typeof value === "string" ? dateLabel(value) : String(value);
   if (typeof value !== "number") return String(value);
   return step.format === "manwon" ? formatManwon(value) : `${value.toLocaleString("ko-KR")}${step.unit ?? ""}`;

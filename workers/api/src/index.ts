@@ -6,6 +6,7 @@
  *   POST /push/subscribe    구독 + 일정 저장(같은 구독이면 아직 안 보낸 알림을 새 일정으로 바꾼다)
  *   POST /push/unsubscribe  구독과 알림을 지운다
  *   POST /api/ev            전세 도우미 사용 집계(stats.ts) — 이벤트 이름·버튼 키별 횟수, 미리 준비한 답으로 답한 질문 문장
+ *   GET  /api/rent-stats    이 지역 최근 전월세 실거래 집계(rent-stats.ts) — 시군구 코드·종류만 받고, 국토교통부 실거래가 API 를 대신 불러 집계만 준다
  *   GET  /admin/stats       관리자 화면용 집계(ADMIN_KEY 헤더가 맞을 때만)
  *   GET  /health
  *   예약 작업(매일 00:00 UTC = 09:00 KST) 오늘 보낼 알림을 보낸다
@@ -18,6 +19,7 @@ import { extractWithModel } from "./chat";
 import { hugChat } from "./hug-chat";
 import { hashIp, bump } from "./chat";
 import { cleanEvent, adminStats } from "./stats";
+import { handleRentStats } from "./rent-stats";
 
 export interface Env {
   DB: D1Database;
@@ -28,6 +30,8 @@ export interface Env {
   EVAL_KEY?: string;
   /** 관리자 화면(/admin/) 열쇠 — 없으면 /admin/stats 는 늘 403 */
   ADMIN_KEY?: string;
+  /** 공공데이터포털(data.go.kr) 인증키 — 국토교통부 실거래가 API. 없으면 /api/rent-stats 는 503 */
+  DATA_GO_KR_KEY?: string;
 }
 
 const ORIGINS = new Set(["https://jupocket.com", "https://www.jupocket.com", "http://localhost:4321"]);
@@ -196,6 +200,10 @@ export default {
       if (!ev) return json(req, { ok: false }, 400);
       ctx.waitUntil(record(env, ev, req.headers.get("CF-Connecting-IP") ?? "").catch(() => {}));
       return json(req, { ok: true });
+    }
+    if (req.method === "GET" && pathname === "/api/rent-stats") {
+      const r = await handleRentStats(new URL(req.url), env, { ip: req.headers.get("CF-Connecting-IP") ?? "" });
+      return json(req, r.body, r.status);
     }
     if (req.method === "GET" && pathname === "/admin/stats") {
       const k = req.headers.get("X-Admin-Key") ?? "";

@@ -7,8 +7,10 @@
  * 화면 아래의 입력창은 글로 적은 질문에 주제가 미리 확인해 둔 답(qa)으로 답한다 — 찾으면 답과 원문 링크, 못 찾으면 안내만.
  *
  * 답·날짜·질문 글은 이 브라우저 안에서만 쓴다(localStorage 에는 앞 질문의 답만). 서버로 보내지 않는다. 계산은 전부 브라우저 안이다.
+ * 예외 하나: 결과 아래 "이 지역 최근 실거래"(주제가 market 을 내면)를 사용자가 눌렀을 때만 시군구 코드와 전세·월세 구분을 워커(api)에 보내
+ * 집계를 받아 온다(누르기 전에는 부르지 않는다). 보증금·소득 같은 답은 보내지 않고, 보증금 비교는 이 브라우저 안에서만 한다.
  * 집계는 이벤트 이름과 주제 id(k)만 보낸다: guide_result · guide_schedule · guide_answer · guide_miss · guide_helpful · guide_unhelpful ·
- * guide_unhelpful_why(k = 주제 id + 이유 id). 입력값은 절대 넣지 않는다. 답변 id 는 분석 도구(GA4)에만 간다.
+ * guide_unhelpful_why(k = 주제 id + 이유 id) · guide_market_open(k = 주제 id). 입력값은 절대 넣지 않는다. 답변 id 는 분석 도구(GA4)에만 간다.
  */
 import { guideTopics } from "../lib/guide-topics";
 import { toDay } from "../lib/date-calc";
@@ -26,12 +28,14 @@ import {
   sanitizeAnswers,
   sortResults,
   stepHint,
+  stepOptions,
   stepText,
   suggestBank,
   termsIn,
   visibleSteps,
   type Answers,
   type BankEntry,
+  type MarketRequest,
   type DocGuide,
   type Result,
   type Schedule,
@@ -41,6 +45,10 @@ import {
   type Topic,
 } from "../lib/guide-engine";
 import { PUSH_API } from "../data/push";
+import {
+  FAIL_TEXT, NOTES, TYPES, TYPE_LABEL, byMonthText, compareLine, comparable, dateText, endpoint, failKind, hasValues, isEmpty, openLabel, parseStats, periodText, pickBand, rangeText, totalText,
+  type BandStat, type FailKind, type HouseType, type RentStatsResponse,
+} from "../lib/rent-market";
 
 const isSelf = (() => {
   try {
@@ -50,7 +58,7 @@ const isSelf = (() => {
   }
 })();
 
-type EventName = "guide_result" | "guide_schedule" | "guide_answer" | "guide_miss" | "guide_helpful" | "guide_unhelpful" | "guide_unhelpful_why";
+type EventName = "guide_result" | "guide_market_open" | "guide_schedule" | "guide_answer" | "guide_miss" | "guide_helpful" | "guide_unhelpful" | "guide_unhelpful_why";
 
 /** 횟수만 센다 — 이벤트 이름과 주제 id(k)만 보내고, 답·날짜·질문 글은 어디에도 싣지 않는다. 운영자 본인·개발용 주소는 세지 않는다 */
 function track(name: EventName, k: string, extra: Record<string, string> = {}): void {
@@ -206,7 +214,7 @@ function mount(root: HTMLElement): void {
   function choiceControls(step: Step, store: Answers, onSubmit: (s: Step, v: string | number) => void): HTMLElement {
     const opts = h("div", "gc-opts");
     opts.setAttribute("role", "group");
-    for (const o of step.options ?? []) {
+    for (const o of stepOptions(step, store)) {
       const b = h("button");
       b.type = "button";
       b.append(h("b", undefined, o.label));
@@ -315,6 +323,72 @@ function mount(root: HTMLElement): void {
     return form;
   }
 
+  /**
+   * 목록에서 고르는 입력(시도·시군구 등 선택지가 많을 때). 모바일에서는 기기의 선택창이 뜬다.
+   * 선택지가 많으면(20개 초과) 이름으로 걸러 볼 수 있는 검색 칸이 위에 붙는다.
+   */
+  function selectControls(step: Step, store: Answers, onSubmit: (s: Step, v: string | number) => void): HTMLElement {
+    const form = h("form", "gc-num gc-select");
+    form.noValidate = true;
+    const id = `gc-${T.id}-${step.id}`;
+    const opts = stepOptions(step, store);
+    const label = h("label", "gc-sr", stepText(step, store));
+    label.htmlFor = id;
+    const sel = h("select");
+    sel.id = id;
+    const err = h("p", "gc-err");
+    err.setAttribute("role", "alert");
+    err.hidden = true;
+    const cur = typeof store[step.id] === "string" ? (store[step.id] as string) : "";
+    const fill = (q: string) => {
+      const keep = sel.value || cur;
+      sel.replaceChildren();
+      const ph = h("option", undefined, step.placeholder ?? "골라 주세요");
+      ph.value = "";
+      sel.append(ph);
+      const hit = opts.filter((o) => !q || o.label.replace(/\s/g, "").includes(q.replace(/\s/g, "")));
+      for (const o of hit) {
+        const op = h("option", undefined, o.label);
+        op.value = o.value;
+        sel.append(op);
+      }
+      sel.value = hit.some((o) => o.value === keep) ? keep : hit.length === 1 && q ? hit[0].value : "";
+    };
+    const row = h("div", "gc-num-row");
+    const kids: HTMLElement[] = [label];
+    if (opts.length > 20) {
+      const find = h("input", "gc-find");
+      find.type = "search";
+      find.placeholder = "이름으로 찾기";
+      find.setAttribute("aria-label", `${stepText(step, store)} 이름으로 찾기`);
+      find.autocomplete = "off";
+      find.addEventListener("input", () => fill(find.value.trim()));
+      kids.push(find);
+    }
+    fill("");
+    sel.addEventListener("change", () => {
+      err.hidden = true;
+      sel.removeAttribute("aria-invalid");
+    });
+    const go = h("button", "gc-go", "확인");
+    go.type = "submit";
+    row.append(sel, go);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = normalizeAnswer(step, sel.value, store);
+      if (v === null) {
+        err.textContent = "목록에서 하나를 골라 주세요.";
+        err.hidden = false;
+        sel.setAttribute("aria-invalid", "true");
+        sel.focus();
+        return;
+      }
+      onSubmit(step, v);
+    });
+    form.append(...kids, row, err);
+    return form;
+  }
+
   /** 날짜 입력 — 달력으로 고른다. 확인하면 'YYYY-MM-DD' 로 낸다(브라우저에만 둔다) */
   function dateControls(step: Step, store: Answers, onSubmit: (s: Step, v: string | number) => void): HTMLElement {
     const form = h("form", "gc-num gc-date");
@@ -362,9 +436,9 @@ function mount(root: HTMLElement): void {
     const kids: (Node | string)[] = [h("p", "gc-q", text)];
     const hint = stepHint(step, store);
     if (hint) kids.push(h("p", "gc-hint", hint));
-    if (active) kids.push(step.kind === "choice" ? choiceControls(step, store, onSubmit) : step.kind === "date" ? dateControls(step, store, onSubmit) : numberControls(step, store, onSubmit));
+    if (active) kids.push(step.kind === "choice" ? choiceControls(step, store, onSubmit) : step.kind === "select" ? selectControls(step, store, onSubmit) : step.kind === "date" ? dateControls(step, store, onSubmit) : numberControls(step, store, onSubmit));
     if (active) {
-      const tb = termBox(`${text} ${hint} ${(step.options ?? []).map((o) => `${o.label} ${o.hint ?? ""}`).join(" ")}`);
+      const tb = termBox(`${text} ${hint} ${step.kind === "select" ? "" : stepOptions(step, store).map((o) => `${o.label} ${o.hint ?? ""}`).join(" ")}`);
       if (tb) kids.push(tb);
     }
     if (active && editing && editing.flow === flow && editing.id === step.id) {
@@ -387,7 +461,7 @@ function mount(root: HTMLElement): void {
       const isEditing = editing !== null && editing.flow === flow && editing.id === step.id;
       if (v !== undefined && !isEditing) {
         question(step, false, store, flow, onSubmit);
-        userIn(log, answerLabel(step, v), () => {
+        userIn(log, answerLabel(step, v, store), () => {
           editing = { flow, id: step.id };
           render(true);
         });
@@ -641,9 +715,195 @@ function mount(root: HTMLElement): void {
     }
   }
 
+  // ----- 이 지역 최근 실거래(주제가 market 을 낼 때) -----
+  /**
+   * 처음에는 접힌 버튼만 보인다. 누르면 그때 워커(api)에서 집계를 받아 온다 — 누르기 전에는 아무것도 부르지 않는다.
+   * 보내는 것은 시군구 코드와 전세·월세 구분뿐. 결과가 다시 그려져도 같은 지역이면 받은 값을 그대로 쓴다.
+   */
+  type MarketStage = "closed" | "loading" | "ok" | FailKind;
+  const market: { key: string; stage: MarketStage; data: RentStatsResponse | null; pick: string; paint: (() => void) | null } = { key: "", stage: "closed", data: null, pick: "", paint: null };
+
+  async function loadMarket(req: MarketRequest): Promise<void> {
+    market.stage = "loading";
+    market.paint?.();
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 40_000);
+    try {
+      const url = endpoint(PUSH_API, req.sgg, req.kind, new URLSearchParams(location.search).get("rentApi"), location.hostname);
+      const res = await fetch(url, { signal: ctl.signal });
+      const body: unknown = await res.json().catch(() => null);
+      const parsed = res.status === 200 ? parseStats(body) : null;
+      if (parsed) {
+        market.data = parsed;
+        market.stage = "ok";
+      } else {
+        market.stage = res.status === 200 ? "error" : failKind(res.status);
+      }
+    } catch {
+      market.stage = "error";
+    } finally {
+      clearTimeout(timer);
+    }
+    market.paint?.();
+  }
+
+  function marketTable(r: RentStatsResponse, t: HouseType): HTMLElement {
+    const wolse = r.kind === "wolse";
+    const wrap = h("div", "gc-table-wrap");
+    const table = h("table", "gc-table");
+    table.append(h("caption", undefined, `${totalText(r, t)} 가운데 면적 구간별`));
+    const head = h("tr");
+    for (const c of ["전용면적", "건수", "보증금 중간값", "보증금 범위(25~75%)", ...(wolse ? ["월세 중간값"] : [])]) {
+      const th = h("th", undefined, c);
+      th.scope = "col";
+      head.append(th);
+    }
+    const thead = h("thead");
+    thead.append(head);
+    table.append(thead);
+    const tb = h("tbody");
+    for (const b of r.types[t].bands as BandStat[]) {
+      const tr = h("tr");
+      const th = h("th", undefined, b.label);
+      th.scope = "row";
+      const cell = (text: string, label: string): HTMLTableCellElement => {
+        const td = h("td", undefined, text);
+        td.dataset.label = label; // 좁은 화면에서는 머리글 대신 이 이름이 앞에 붙는다
+        return td;
+      };
+      tr.append(th, cell(`${b.n.toLocaleString("ko-KR")}건`, "건수"));
+      if (b.median === undefined || b.q1 === undefined || b.q3 === undefined) {
+        const td = h("td", "gc-few", "10건 미만이라 값은 생략해요");
+        td.colSpan = wolse ? 3 : 2;
+        tr.append(td);
+      } else {
+        const range = cell(rangeText(b.q1, b.q3), "보증금 범위(25~75%)");
+        if (b.min !== undefined && b.max !== undefined) range.append(h("small", undefined, `가장 낮은 ${formatManwon(b.min)} · 가장 높은 ${formatManwon(b.max)}`));
+        tr.append(cell(formatManwon(b.median), "보증금 중간값"), range);
+        if (wolse) tr.append(cell(b.rentMedian !== undefined ? formatManwon(b.rentMedian) : "-", "월세 중간값"));
+      }
+      tb.append(tr);
+    }
+    table.append(tb);
+    wrap.append(table);
+    return wrap;
+  }
+
+  function marketSection(req: MarketRequest): HTMLElement {
+    const key = `${req.sgg}|${req.kind}`;
+    if (market.key !== key) {
+      market.key = key;
+      market.stage = "closed";
+      market.data = null;
+      market.pick = "";
+    }
+    const box = h("section", "gc-sec gc-market");
+    box.setAttribute("aria-label", "이 지역 최근 실거래");
+    box.append(h("h3", "gc-sec-title", "이 지역 최근 실거래"));
+    const btn = h("button", "gc-action gc-market-btn", openLabel(req.name, req.kind));
+    btn.type = "button";
+    const out = h("div", "gc-market-out");
+    out.setAttribute("aria-live", "polite");
+    box.append(btn, out);
+    const kindWord = req.kind === "jeonse" ? "전세" : "월세";
+
+    const paint = () => {
+      const open = market.stage !== "closed";
+      btn.setAttribute("aria-expanded", String(open));
+      btn.disabled = market.stage === "loading";
+      out.replaceChildren();
+      out.hidden = !open;
+      if (!open) return;
+      if (market.stage === "loading") {
+        out.append(h("p", "gc-hint", "불러오는 중이에요. 처음 보는 지역은 10초쯤 걸릴 수 있어요."));
+        return;
+      }
+      if (market.stage !== "ok" || !market.data) {
+        const kind: FailKind = market.stage === "ok" || market.stage === "closed" || market.stage === "loading" ? "error" : market.stage;
+        out.append(h("p", "gc-q", FAIL_TEXT[kind]));
+        if (kind === "error" || kind === "warming") {
+          const retry = h("button", "gc-action", "다시 불러오기");
+          retry.type = "button";
+          retry.addEventListener("click", () => void loadMarket(req));
+          out.append(retry);
+        }
+        out.append(h("p", "gc-hint", NOTES.privacy));
+        return;
+      }
+      const r = market.data!;
+      if (isEmpty(r)) {
+        out.append(h("p", "gc-q", `${periodText(r.months)}에 신고된 ${req.name} ${kindWord} 거래가 없어요.`));
+      } else {
+        out.append(h("p", "gc-q", `${req.name}에서 최근 신고된 ${kindWord} 실거래예요.`));
+        for (const t of TYPES) {
+          if (r.types[t].total === 0) {
+            out.append(h("p", "gc-hint", `${TYPE_LABEL[t]}: 신고된 거래가 없어요.`));
+            continue;
+          }
+          out.append(marketTable(r, t), h("p", "gc-hint", `달별 건수 - ${byMonthText(r, t)}`));
+        }
+        if (!hasValues(r)) out.append(h("p", "gc-hint", "구간마다 10건이 안 돼서 값은 보여 드리지 못해요. 건수만 알려 드려요."));
+      }
+      // 사용자가 넣은 보증금과의 비교 — 보증금은 이 브라우저 안에서만 쓴다. 사실만 한 줄
+      const cmp = comparable(r);
+      if (req.deposit !== undefined && cmp.length) {
+        const wrap = h("div", "gc-compare");
+        const id = `gc-${T.id}-cmp`;
+        const lab = h("label", "gc-q", "내 집과 비슷한 종류·면적 구간을 고르면 넣으신 보증금과 견줘 드려요.");
+        lab.htmlFor = id;
+        const sel = h("select");
+        sel.id = id;
+        const ph = h("option", undefined, "종류·면적 구간 고르기");
+        ph.value = "";
+        sel.append(ph);
+        for (const c of cmp) {
+          const op = h("option", undefined, c.label);
+          op.value = c.value;
+          sel.append(op);
+        }
+        sel.value = cmp.some((c) => c.value === market.pick) ? market.pick : "";
+        const line = h("p", "gc-compare-line");
+        line.setAttribute("aria-live", "polite");
+        const show = () => {
+          const p = pickBand(r, sel.value);
+          line.textContent = p && p.stat.median !== undefined ? compareLine(req.deposit!, p.stat.median) : "";
+        };
+        sel.addEventListener("change", () => {
+          market.pick = sel.value;
+          show();
+        });
+        show();
+        wrap.append(lab, sel, line);
+        out.append(wrap);
+      }
+      const src = h("p", "gc-card-foot");
+      src.append(`출처: ${r.source} · 기간 ${periodText(r.months)}(이번 달 포함) · 기준일 ${dateText(r.asOf)} · 신고된 거래 ${TYPES.map((t) => totalText(r, t)).join(", ")}`);
+      out.append(src, h("p", "gc-hint", NOTES.late), h("p", "gc-hint", NOTES.few), h("p", "gc-hint", NOTES.fact), h("p", "gc-hint", NOTES.privacy));
+    };
+    market.paint = paint;
+    btn.addEventListener("click", () => {
+      if (market.stage !== "closed") {
+        // 접기 — 받은 값은 그대로 두고 다시 누르면 바로 보인다
+        market.stage = "closed";
+        paint();
+        return;
+      }
+      track("guide_market_open", T.id);
+      if (market.data) {
+        market.stage = "ok";
+        paint();
+      } else {
+        void loadMarket(req);
+      }
+    });
+    paint();
+    return box;
+  }
+
   /** 결과 아래에서 쓰는 처음부터 다시 */
   function doReset(): void {
     answers = {};
+    market.key = "";
     editing = null;
     resume = null;
     resultSent = false;
@@ -738,6 +998,9 @@ function mount(root: HTMLElement): void {
     log.append(actions);
 
     log.append(feedbackWidget("r", resultFb));
+    // 이 지역 최근 실거래 — 전월세이고 시군구를 골랐을 때만. 접힌 버튼만 보이고 누르기 전에는 서버를 부르지 않는다
+    const mk = T.market?.(answers) ?? null;
+    if (mk) log.append(marketSection(mk));
     for (const s of T.after?.(answers) ?? []) log.append(sectionBox(s));
     scheduleSection();
   }

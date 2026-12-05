@@ -2,6 +2,8 @@
   // api.jupocket.com — 알림(웹 푸시) 서버. 사이트(cal-jupocket, 정적 파일)와 따로 올린다
   //   올리기:   npx wrangler deploy -c workers/api/wrangler.jsonc
   //   비밀값:   VAPID_PRIVATE (npx wrangler secret put VAPID_PRIVATE -c workers/api/wrangler.jsonc)
+  //            DATA_GO_KR_KEY — 전월세 실거래(/api/rent-stats)용 공공데이터포털 인증키(npx wrangler secret put DATA_GO_KR_KEY -c workers/api/wrangler.jsonc)
+  //   로컬 시험: workers/api/.dev.vars 에 DATA_GO_KR_KEY=... (.gitignore 에 있다)
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "jupocket-api",
   "main": "src/index.ts",

@@ -11,7 +11,8 @@ import docsRaw from "../rates/housing-loan-docs-2026.json";
 import answersRaw from "./housing-loan-answers.json";
 import { TERMS } from "./housing-loan-terms";
 import { scheduleFor } from "./housing-loan-schedule";
-import { answerLabel, formatManwon, formatWonAsManwon, visibleSteps, type Answers, type DocGuide, type Option, type QaConfig, type Result, type Section, type Step, type Topic } from "./guide-engine";
+import { SIDO, sigunguByCode, sigunguOf, sidoOfSigungu } from "../data/sigungu";
+import { answerLabel, formatManwon, formatWonAsManwon, visibleSteps, type Answers, type DocGuide, type MarketRequest, type Option, type QaConfig, type Result, type Section, type Step, type Topic } from "./guide-engine";
 
 type Region<T = number> = { capital: T; other: T };
 
@@ -147,12 +148,18 @@ const KIND_OPTIONS: Option[] = [
 const marriedHint = product("newlywed-jeonse").notes.find((n) => n.includes("혼인기간")) ?? "";
 const birthHint = product("newborn-jeonse").notes.find((n) => n.includes("2023-01-01")) ?? "";
 
+/** 시도 17곳 가운데 지금은 16곳이다 — 광주와 전남이 2026-07-01 전남광주통합특별시가 됐다(data/sigungu.ts). 값은 짧은 이름(서울·경기·인천·부산 …) 그대로다 */
 function sidoOptions(): Option[] {
-  const names: string[] = [];
-  for (const r of DATA.regional) if (!names.includes(r.region)) names.push(r.region);
-  for (const r of DATA.capitalRegions) if (!names.includes(r)) names.push(r);
-  return [...names.map((n) => ({ value: n, label: n })), { value: "other", label: "그 밖의 지역" }];
+  return SIDO.map((s) => ({ value: s.name, label: s.full }));
 }
+
+/** 고른 시도의 시군구 선택지. 값은 시군구 5자리 코드 */
+function sggOptions(a: Answers): Option[] {
+  return sigunguOf(a.sido).map((g) => ({ value: g.code, label: g.name }));
+}
+
+/** 지역 시도 — 시도를 직접 골랐으면 그것, 시군구만 있으면 시군구에서 가려 낸다(옛 답은 sido 만 있다) */
+const sidoOf = (a: Answers): unknown => a.sido ?? sidoOfSigungu(a.sgg);
 
 const single = (a: Answers) => a.marital === "single";
 /** 무주택이 아니라고 답했으면 남은 질문 없이 바로 결과로 간다 */
@@ -281,7 +288,17 @@ export const steps: Step[] = [
       { value: "unknown", label: "잘 모르겠어요", hint: "자산심사 안내에서 확인할 수 있어요. 결과에서 '확인할 조건'으로 알려 드려요" },
     ],
   },
-  { id: "sido", text: "어느 지역의 집을 알아보세요?", kind: "choice", when: going, options: sidoOptions() },
+  { id: "sido", text: "어느 지역의 집을 알아보세요?", kind: "select", placeholder: "시·도를 골라 주세요", when: going, options: sidoOptions() },
+  {
+    id: "sgg",
+    text: "어느 시·군·구인가요?",
+    kind: "select",
+    placeholder: "시·군·구를 골라 주세요",
+    hint: "고르면 결과 아래에서 그 지역에 최근 신고된 전월세 실거래도 볼 수 있어요.",
+    // 대출 판정에는 쓰지 않는다(지역 구분은 시도로 한다). 전월세일 때만 묻는다 — 집 구입에는 실거래 구역이 없다
+    when: (a) => going(a) && isRentKind(a),
+    options: sggOptions,
+  },
   {
     id: "deposit",
     text: "보증금은 얼마예요?",
@@ -420,8 +437,8 @@ function who(a: Answers): Who {
     applicantMan: typeof a.applicantIncome === "number" ? a.applicantIncome : undefined,
     assetRank: ASSET_RANK[(a.asset as Level) ?? "over"] ?? ASSET_RANK.over,
     assetUnknown: a.asset === "unknown",
-    capital: isCapital(a.sido),
-    rk: regionKey(a.sido),
+    capital: isCapital(sidoOf(a)),
+    rk: regionKey(sidoOf(a)),
     deposit: num(a.deposit),
     rent: num(a.monthlyRent),
     price: num(a.price),
@@ -753,6 +770,7 @@ const SUMMARY_LABEL: Record<string, string> = {
   applicantIncome: "신청인 소득",
   asset: "순자산",
   sido: "지역",
+  sgg: "시군구",
   deposit: "보증금",
   monthlyRent: "월세",
   price: "집값",
@@ -762,7 +780,8 @@ const SUMMARY_LABEL: Record<string, string> = {
 function summary(a: Answers): string[] {
   return visibleSteps({ steps }, a)
     .filter((s) => a[s.id] !== undefined && SUMMARY_LABEL[s.id])
-    .map((s) => `${SUMMARY_LABEL[s.id]} ${answerLabel(s, a[s.id]!)}`);
+    // 시도는 짧은 이름(서울·부산)으로 보인다 — 선택 목록의 정식 이름(서울특별시)은 요약 줄에 길다
+    .map((s) => `${SUMMARY_LABEL[s.id]} ${s.id === "sido" ? String(a.sido) : answerLabel(s, a[s.id]!, a)}`);
 }
 
 function todo(a: Answers, results: Result[]): string[] {
@@ -778,6 +797,14 @@ function nearest(_a: Answers, results: Result[]): { name: string; reasons: strin
   if (!r) return null;
   const tip = r.fixes?.length ? `바꿀 수 있는 조건: ${r.fixes.join(" / ")}.` : "내 상황에서 바꾸기 어려운 조건이에요. 기금포털의 다른 상품이나 은행에 확인해 보세요.";
   return { name: r.name, reasons: r.reasons, tip };
+}
+
+/** 결과 아래 "이 지역 최근 실거래" — 전월세이고 시군구를 골랐을 때만 */
+function market(a: Answers): MarketRequest | null {
+  if (a.kind !== "jeonse" && a.kind !== "wolse") return null;
+  const g = sigunguByCode(a.sgg);
+  if (!g) return null;
+  return { sgg: g.code, kind: a.kind, name: g.name, ...(typeof a.deposit === "number" ? { deposit: a.deposit } : {}) };
 }
 
 /** 질문 수 범위 — 무주택이 아니라 바로 끝나는 경우를 뺀, 보통 흐름의 최소·최대 */
@@ -805,9 +832,10 @@ export function regionalFor(sido: unknown) {
 
 export function after(a: Answers): Section[] {
   const out: Section[] = [];
-  const reg = regionalFor(a.sido);
+  const sido = sidoOf(a);
+  const reg = regionalFor(sido);
   if (reg.length) {
-    out.push({ title: `${String(a.sido)} 추가 지원`, note: DATA.regionalNote, items: reg.map((r) => ({ text: r.name, sub: r.who, url: r.url })) });
+    out.push({ title: `${String(sido)} 추가 지원`, note: DATA.regionalNote, items: reg.map((r) => ({ text: r.name, sub: r.who, url: r.url })) });
   }
   out.push({ title: "공통 조건", items: DATA.common.map((t) => ({ text: t })) });
   return out;
@@ -859,9 +887,11 @@ export const housingLoans: Topic = {
   // 질문 수는 steps 에서 세고, 시간은 질문당 10초쯤으로 본 어림값이다
   intro: `전세·월세·집 구입 가운데 고르면 질문은 ${qLo}~${qHi}개예요. 보통 2~3분이면 끝나요.`,
   // 혼인 상태를 고치면 소득 질문(혼자 소득 ↔ 부부 합산)을 다시 묻는다
-  dependents: { marital: ["income", "applicantIncome"] },
+  // 시도를 고치면 시군구를 다시 묻는다
+  dependents: { marital: ["income", "applicantIncome"], sido: ["sgg"] },
   evaluate,
   after,
+  market,
   summary,
   todo,
   nearest,

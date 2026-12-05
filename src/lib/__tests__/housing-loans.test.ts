@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { SIDO, SIGUNGU, sigunguByCode, sigunguOf, sidoOfSigungu } from "../../data/sigungu";
 import { DATA, PRODUCTS, LTV, AGE, ltvPct, evaluate, steps, after, regionalFor, housingLoans, limitSummary } from "../housing-loans";
 import {
   formatManwon,
@@ -11,6 +12,7 @@ import {
   sortResults,
   normalizeAnswer,
   answerLabel,
+  stepOptions,
   type Answers,
   type Result,
 } from "../guide-engine";
@@ -24,7 +26,7 @@ const M = (won: number) => won / 10_000;
 
 /** 질문에 답이 다 채워진 기본 답. 상품마다 필요한 값만 덮어쓴다 */
 function ans(over: Answers = {}): Answers {
-  return { kind: "jeonse", age: 30, marital: "married", children: "0", birthWithin2y: "no", homeless: "yes", income: 3000, dualIncome: "no", asset: "rent", sido: "서울", deposit: 10000, ...over };
+  return { kind: "jeonse", age: 30, marital: "married", children: "0", birthWithin2y: "no", homeless: "yes", income: 3000, dualIncome: "no", asset: "rent", sido: "서울", sgg: "11680", deposit: 10000, ...over };
 }
 const find = (a: Answers, id: string): Result => evaluate(a).find((r) => r.id === id)!;
 const status = (a: Answers, id: string) => find(a, id).status;
@@ -467,9 +469,12 @@ describe("정렬·지역·공통", () => {
     expect(other).toHaveLength(1);
     expect(other[0].items.map((i) => i.text)).toEqual(DATA.common);
   });
-  it("지역 선택지는 JSON 지역 + 그 밖", () => {
+  it("지역 선택지는 시도 목록(data/sigungu)이고, JSON 에 있는 지역 이름(서울·경기·인천·부산)과 수도권 이름이 모두 들어 있다", () => {
     const sido = steps.find((s) => s.id === "sido")!;
-    expect(sido.options!.map((o) => o.value)).toEqual(["서울", "경기", "인천", "부산", "other"]);
+    const values = stepOptions(sido).map((o) => o.value);
+    expect(values).toEqual(SIDO.map((s) => s.name));
+    for (const r of DATA.regional) expect(values).toContain(r.region);
+    for (const r of DATA.capitalRegions) expect(values).toContain(r);
   });
   it("주제 고지문과 빈 결과 안내", () => {
     expect(housingLoans.disclaimer).toBe("JU포켓이 만든 비공식 안내예요. 주택도시기금·은행이 아니에요. 최종 판단은 은행 심사예요.");
@@ -513,5 +518,124 @@ describe("JSON 고정값 — 공식 원문 대조 값(바뀌면 이 표도 같�
     expect(P("stable-wolse").monthlyRentMax).toBe(600_000);
     expect(P("didimdol").soloOver30).toEqual({ areaMax: 60, priceMax: 300_000_000, limit: 150_000_000, limitFirstHome: 200_000_000 });
     expect(PRODUCTS).toHaveLength(9);
+  });
+});
+
+describe("시도 → 시군구 두 단계 질문", () => {
+  const sgg = () => steps.find((s) => s.id === "sgg")!;
+  it("시도 다음에 시군구를 묻고, 전월세일 때만 묻는다(집 구입·무주택 아님은 묻지 않는다)", () => {
+    const ids = (a: Answers) => visibleSteps(housingLoans, a).map((s) => s.id);
+    expect(ids({ kind: "jeonse", homeless: "yes" })).toContain("sgg");
+    expect(ids({ kind: "wolse", homeless: "yes" })).toContain("sgg");
+    expect(ids({ kind: "buy", homeless: "yes" })).not.toContain("sgg");
+    expect(ids({ kind: "jeonse", homeless: "no" })).not.toContain("sgg");
+    const order = ids({ kind: "jeonse", homeless: "yes" });
+    expect(order.indexOf("sgg")).toBe(order.indexOf("sido") + 1);
+  });
+  it("시군구 선택지는 고른 시도의 목록이고 값은 5자리 코드다", () => {
+    const opts = stepOptions(sgg(), { sido: "서울" });
+    expect(opts).toHaveLength(25);
+    expect(opts.find((o) => o.value === "11680")?.label).toBe("강남구");
+    expect(stepOptions(sgg(), { sido: "부산" }).map((o) => o.value)).toContain("26350");
+    expect(stepOptions(sgg(), {})).toEqual([]);
+  });
+  it("다 답했을 때만 끝난다 — 시군구가 비면 다음 질문이 시군구다", () => {
+    const a = ans();
+    delete a.sgg;
+    expect(nextStep(housingLoans, a)?.id).toBe("sgg");
+    expect(isComplete(housingLoans, { ...a, sgg: "11680" })).toBe(true);
+  });
+  it("저장된 옛 답(시도만 있음)을 복원하면 시도는 남고 시군구만 다시 묻는다", () => {
+    const old = { kind: "jeonse", homeless: "yes", birthWithin2y: "no", age: 30, marital: "married", children: "0", income: 3000, dualIncome: "no", asset: "rent", sido: "서울", deposit: 10000 };
+    const got = sanitizeAnswers(housingLoans, old);
+    expect(got.sido).toBe("서울");
+    expect(got.sgg).toBeUndefined();
+    expect(got.deposit).toBe(10000);
+    expect(nextStep(housingLoans, got)?.id).toBe("sgg");
+  });
+  it("옛 답의 sido 'other'는 목록에 없어 버려지고 시도부터 다시 묻는다", () => {
+    const got = sanitizeAnswers(housingLoans, { kind: "jeonse", homeless: "yes", birthWithin2y: "no", age: 30, marital: "married", children: "0", income: 3000, dualIncome: "no", asset: "rent", sido: "other", deposit: 10000 });
+    expect(got.sido).toBeUndefined();
+    expect(nextStep(housingLoans, got)?.id).toBe("sido");
+  });
+  it("다른 시도의 시군구 코드는 저장 답에서 버려진다", () => {
+    const got = sanitizeAnswers(housingLoans, { ...ans(), sido: "부산", sgg: "11680" });
+    expect(got.sgg).toBeUndefined();
+    expect(sanitizeAnswers(housingLoans, { ...ans(), sido: "부산", sgg: "26350" }).sgg).toBe("26350");
+  });
+  it("시도를 고치면 시군구를 다시 묻는다(dependents)", () => {
+    expect(housingLoans.dependents?.sido).toEqual(["sgg"]);
+  });
+  it("답 이름: 시군구 코드는 이름으로 보인다", () => {
+    expect(answerLabel(sgg(), "26350", { sido: "부산" })).toBe("해운대구");
+  });
+  it("판정은 시군구 답에 영향을 받지 않는다 — 시도가 같으면 시군구가 달라도 결과가 같다", () => {
+    const a = evaluate(ans({ sgg: "11680" }));
+    const b = evaluate(ans({ sgg: "11110" }));
+    expect(b).toEqual(a);
+    expect(after(ans({ sgg: "11110" }))).toEqual(after(ans({ sgg: "11680" })));
+  });
+  it("시도 답이 없고 시군구만 있어도 수도권 여부가 가려진다(시군구에서 시도를 파생)", () => {
+    const withSido = evaluate(ans({ sido: "부산", sgg: "26350" }));
+    const onlySgg = evaluate({ ...ans({ sgg: "26350" }), sido: undefined });
+    expect(onlySgg).toEqual(withSido);
+    const cap = evaluate({ ...ans({ sgg: "41135" }), sido: undefined });
+    expect(cap).toEqual(evaluate(ans({ sido: "경기", sgg: "41135" })));
+  });
+  it("요약: 지역은 짧은 이름, 시군구는 이름", () => {
+    const s = housingLoans.summary!(ans({ sido: "부산", sgg: "26350" }));
+    expect(s).toContain("지역 부산");
+    expect(s).toContain("시군구 해운대구");
+  });
+});
+
+describe("지역 실거래 구역에 넘기는 값(market)", () => {
+  it("전세·월세이고 시군구를 골랐을 때만 낸다. 집 구입이면 null", () => {
+    expect(housingLoans.market!(ans({ sgg: "11680" }))).toEqual({ sgg: "11680", kind: "jeonse", name: "강남구", deposit: 10000 });
+    expect(housingLoans.market!(ans({ kind: "wolse", sgg: "26350", sido: "부산", monthlyRent: 40 }))).toEqual({ sgg: "26350", kind: "wolse", name: "해운대구", deposit: 10000 });
+    expect(housingLoans.market!(ans({ kind: "buy", sgg: "11680" }))).toBeNull();
+    expect(housingLoans.market!({ ...ans(), sgg: undefined })).toBeNull();
+    expect(housingLoans.market!(ans({ sgg: "99999" }))).toBeNull();
+  });
+  it("보증금이 없으면 deposit 키가 없다", () => {
+    const r = housingLoans.market!({ ...ans(), deposit: undefined });
+    expect(r).toEqual({ sgg: "11680", kind: "jeonse", name: "강남구" });
+  });
+});
+
+describe("시군구 자료(data/sigungu)", () => {
+  it("코드는 5자리 숫자이고 중복이 없다", () => {
+    const codes = SIGUNGU.map((g) => g.code);
+    expect(codes.every((c) => /^\d{5}$/.test(c))).toBe(true);
+    expect(new Set(codes).size).toBe(codes.length);
+  });
+  it("모든 시군구는 목록에 있는 시도에 속하고 코드 앞 두 자리가 시도 코드와 같다", () => {
+    for (const g of SIGUNGU) {
+      const s = SIDO.find((x) => x.name === g.sido);
+      expect(s, g.name).toBeDefined();
+      expect(g.code.slice(0, 2)).toBe(s!.code);
+    }
+    for (const s of SIDO) expect(sigunguOf(s.name).length, s.name).toBeGreaterThan(0);
+  });
+  it("같은 시도 안에서 이름이 겹치지 않는다", () => {
+    for (const s of SIDO) {
+      const names = sigunguOf(s.name).map((g) => g.name);
+      expect(new Set(names).size, s.name).toBe(names.length);
+    }
+  });
+  it("2026-07 개편으로 없어진 옛 코드는 없다(인천 중·동·서구, 부천·화성 시 단일 코드, 광주 29·전남 46 코드)", () => {
+    for (const c of ["28110", "28140", "28260", "41190", "41590", "29110", "29200", "46110", "46130"]) expect(sigunguByCode(c), c).toBeUndefined();
+    for (const g of SIGUNGU) expect(["29", "46"]).not.toContain(g.code.slice(0, 2));
+  });
+  it("구가 있는 시는 구 단위 코드를 쓴다", () => {
+    expect(sigunguByCode("41117")?.name).toBe("수원시 영통구");
+    expect(sigunguByCode("41135")?.name).toBe("성남시 분당구");
+    expect(sigunguByCode("41597")?.name).toBe("화성시 동탄구");
+    expect(sigunguByCode("12210")?.name).toBe("광주 동구");
+    expect(sidoOfSigungu("12110")).toBe("전남광주");
+    expect(sidoOfSigungu("27720")).toBe("대구"); // 군위군
+    expect(sidoOfSigungu("52111")).toBe("전북");
+    expect(sidoOfSigungu("51110")).toBe("강원");
+    expect(sidoOfSigungu("nope")).toBeUndefined();
   });
 });
