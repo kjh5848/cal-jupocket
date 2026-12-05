@@ -278,13 +278,8 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
     padding: 0.8rem 0.9rem;
     background: var(--gc-bubble);
     border-radius: var(--r-md);
-    border-left: 5px solid var(--gc-sub);
-  }
-  .gc-card.gc-fit {
-    border-left-color: var(--chart-gain);
-  }
-  .gc-card.gc-check {
-    border-left-color: var(--chart-loss);
+    /* 2026-12-05: 왼쪽 색 띠를 뺐다(사용자 지적 — 기계가 만든 티가 난다). 상태는 배지 색으로만 구분한다 */
+    border: 1px solid var(--rule);
   }
   .gc-card-head {
     display: flex;
@@ -306,9 +301,11 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
   }
   .gc-fit .gc-badge {
     color: var(--chart-gain);
+    background: color-mix(in srgb, var(--chart-gain) 12%, var(--surface));
   }
   .gc-check .gc-badge {
     color: var(--chart-loss);
+    background: color-mix(in srgb, var(--chart-loss) 12%, var(--surface));
   }
   .gc-card-sub {
     font-size: var(--t-sm);
@@ -458,9 +455,6 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
     border: 1px solid var(--rule);
     border-radius: var(--r-md);
   }
-  .gc-sched {
-    border-left-color: var(--brand);
-  }
   .gc-sched-list {
     display: grid;
     gap: 0.5rem;
@@ -548,9 +542,6 @@ if (!topic) throw new Error(`GuideChat: 모르는 주제 ${topicId}`);
     font-size: var(--t-sm);
     background: var(--surface-2);
     border-radius: var(--r-pill);
-  }
-  .gc-near {
-    border-left-color: var(--chart-loss);
   }
   .gc-near p {
     margin: 0;

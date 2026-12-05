@@ -443,8 +443,10 @@ button:active,
 
 /* 결과 표시 — 계산 결과에서 가장 중요한 숫자다 */
 .result-out {
+  /* 2026-12-05: 왼쪽 색 띠를 뺐다(사용자 지적). 옅은 면과 얇은 테두리로만 구분한다 */
   background: var(--accent-bg);
-  border-left: 4px solid var(--link);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
   padding: 1rem 1.1rem;
   margin: 1.5rem 0;
 }
@@ -505,7 +507,8 @@ details[open] summary {
 
 /* 핵심 문장 강조 */
 .callout {
-  border-left: 4px solid var(--link);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
   background: var(--accent-bg);
   padding: 0.9rem 1.1rem;
   margin: 1.75rem 0;
@@ -516,16 +519,19 @@ details[open] summary {
 }
 
 .callout.warn {
-  border-left-color: #b3541e;
+  border-color: color-mix(in srgb, #b3541e 45%, var(--rule));
+  background: color-mix(in srgb, #b3541e 7%, var(--surface));
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .callout.warn {
-    border-left-color: #e08a4c;
+    border-color: color-mix(in srgb, #e08a4c 45%, var(--rule));
+    background: color-mix(in srgb, #e08a4c 10%, var(--surface));
   }
 }
 :root[data-theme="dark"] .callout.warn {
-    border-left-color: #e08a4c;
+    border-color: color-mix(in srgb, #e08a4c 45%, var(--rule));
+    background: color-mix(in srgb, #e08a4c 10%, var(--surface));
   }
 
 /*
