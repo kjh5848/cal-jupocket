@@ -9,6 +9,7 @@ import AnswerBox from "../../../components/AnswerBox.astro";
 import AdSlot from "../../../components/AdSlot.astro";
 import r from "../../../rates/customs-2026.json";
 import { eokwon } from "../../../lib/won";
+import AffiliateBox from "../../../components/AffiliateBox.astro";
 
 const T = r.traveler;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -43,4 +44,6 @@ const QA = [
   <h2>{QA[2].q}</h2>
   <p class="qa-lead">{QA[2].a}</p>
   <p>전체 기준은 <a href="/guide/duty-free-limit/">면세한도</a>, 술·담배·향수는 <a href="/guide/liquor-duty-free-limit/">주류 면세한도</a>에 있습니다.</p>
+
+  <AffiliateBox id="klook-japan" />
 </GuideLayout>

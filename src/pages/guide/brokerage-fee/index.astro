@@ -11,6 +11,7 @@ import r from "../../../rates/brokerage-fee-2026.json";
 import { brokerageFee } from "../../../lib/brokerage-fee";
 import { won, eokwon } from "../../../lib/won";
 import { brokerageFeeSeries as S } from "../../../data/series/brokerage-fee";
+import AffiliateBox from "../../../components/AffiliateBox.astro";
 
 type Band = { below: number | null; permille: number; cap: number | null };
 const range = (bands: Band[], i: number) => {
@@ -69,4 +70,6 @@ const QA = [
   <ul>
     {S.items.map((i) => <li><a href={guideHref(i.slug)}>{i.label}</a></li>)}
   </ul>
+
+  <AffiliateBox id="moving-quote" />
 </GuideLayout>

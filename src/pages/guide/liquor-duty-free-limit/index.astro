@@ -7,6 +7,7 @@ import GuideLayout from "../../../layouts/GuideLayout.astro";
 import AnswerBox from "../../../components/AnswerBox.astro";
 import AdSlot from "../../../components/AdSlot.astro";
 import r from "../../../rates/customs-2026.json";
+import AffiliateBox from "../../../components/AffiliateBox.astro";
 
 const T = r.traveler;
 const B = T.tobacco;
@@ -53,4 +54,6 @@ const QA = [
     </tbody>
   </table>
   <p>19세가 되는 해의 1월 1일을 맞이했으면 19세 미만으로 보지 않습니다. 술·담배·향수 외의 물건은 <a href="/guide/duty-free-limit/">면세한도</a> {T.basicUsd}달러 안에서 봅니다.</p>
+
+  <AffiliateBox id="mrt-liquor" />
 </GuideLayout>

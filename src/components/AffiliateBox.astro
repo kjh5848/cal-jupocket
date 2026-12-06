@@ -12,15 +12,21 @@ import { affiliateLink } from "../data/affiliates";
 
 interface Props {
   id: string;
+  /** 어디에 놓였는지 — GA4 로 보낸다. */
+  placement?: "guide_end" | "tool_result";
+  /**
+   * 계산기 쪽에서 쓴다. 방문자가 값을 한 번 넣어 계산하기 전에는 상자를 숨긴다
+   * (수익화 대책 V1 6절 — 계산 결과 전에 제휴 버튼을 보이지 않는다).
+   */
+  afterInput?: boolean;
 }
-
-const { id } = Astro.props;
+const { id, placement = "guide_end", afterInput = false } = Astro.props;
 const ad = affiliateLink(id);
 ---
 
 {
   ad && (
-    <aside class="aff" aria-label="광고·제휴 안내">
+    <aside class="aff" aria-label="광고·제휴 안내" data-aff-box={ad.id} data-aff-after-input={afterInput ? "" : undefined} hidden={afterInput}>
       <p class="aff-label">광고·제휴</p>
       <p class="aff-title">{ad.title}</p>
       <p class="aff-blurb">{ad.blurb}</p>
@@ -30,21 +36,60 @@ const ad = affiliateLink(id);
         target="_blank"
         rel="sponsored nofollow noopener"
         data-affiliate-id={ad.id}
+        data-affiliate-network={ad.network}
+        data-affiliate-placement={placement}
       >
-        바로 가기
+        {ad.cta ?? "바로 가기"}
       </a>
+      {ad.notice && <p class="aff-notice">{ad.notice}</p>}
     </aside>
   )
 }
 
 <script>
   import { track } from "../lib/track";
-  // id 만 보낸다 — 개인정보·입력값은 싣지 않는다.
+
+  const params = (a: Element) => ({
+    affiliate_id: a.getAttribute("data-affiliate-id"),
+    network: a.getAttribute("data-affiliate-network"),
+    placement: a.getAttribute("data-affiliate-placement"),
+  });
+
+  // id·네트워크·자리만 보낸다 — 개인정보·입력값은 싣지 않는다.
   document.addEventListener("click", (e) => {
     const a = e.target instanceof Element ? e.target.closest("a[data-affiliate-id]") : null;
     if (!a) return;
-    track("affiliate_click", { affiliate_id: a.getAttribute("data-affiliate-id") });
+    track("affiliate_click", params(a));
   });
+
+  // 상자가 화면에 들어온 횟수(쪽당 1회) — 누른 비율을 보려고 센다.
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const en of entries) {
+        if (!en.isIntersecting) continue;
+        seen.unobserve(en.target);
+        const a = en.target.querySelector("a[data-affiliate-id]");
+        if (a) track("affiliate_view", params(a));
+      }
+    },
+    { threshold: 0.5 },
+  );
+  document.querySelectorAll("[data-aff-box]").forEach((el) => seen.observe(el));
+
+  // 계산기: 방문자가 직접 값을 넣거나 고른 뒤에만 보인다. 처음 화면의 예시 결과에서는 숨긴다.
+  const waiting = document.querySelectorAll<HTMLElement>("[data-aff-after-input]");
+  if (waiting.length) {
+    const show = (e: Event) => {
+      if (!e.isTrusted) return;
+      const t = e.target;
+      if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement)) return;
+      waiting.forEach((el) => (el.hidden = false));
+      document.removeEventListener("input", show);
+      document.removeEventListener("change", show);
+    };
+    document.addEventListener("input", show);
+    document.addEventListener("change", show);
+  }
 </script>
 
 <style>
@@ -81,5 +126,11 @@ const ad = affiliateLink(id);
   }
   .aff-btn:hover {
     background: var(--accent-bg);
+  }
+  .aff-notice {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-xs);
+    line-height: 1.6;
+    color: var(--muted);
   }
 </style>

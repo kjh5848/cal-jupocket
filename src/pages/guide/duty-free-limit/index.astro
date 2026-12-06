@@ -11,6 +11,7 @@ import AdSlot from "../../../components/AdSlot.astro";
 import r from "../../../rates/customs-2026.json";
 import { won, eokwon } from "../../../lib/won";
 import { customsSeries as S } from "../../../data/series/customs";
+import AffiliateBox from "../../../components/AffiliateBox.astro";
 
 const T = r.traveler;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -59,4 +60,6 @@ const QA = [
   <ul>
     {S.items.map((i) => <li><a href={guideHref(i.slug)}>{i.label}</a></li>)}
   </ul>
+
+  <AffiliateBox id="mrt-duty-free" />
 </GuideLayout>

@@ -17,6 +17,7 @@ import SiteFooter from "../../../components/SiteFooter.astro";
 import { compareMethods, type Method } from "../../../lib/overseas-payment-fee";
 import { formatWon } from "../../../lib/money";
 import "../../../styles/global.css";
+import AffiliateBox from "../../../components/AffiliateBox.astro";
 
 const title = "해외결제 수수료 계산기 — 현금 환전·카드·원화결제 비교";
 const description =
@@ -205,6 +206,8 @@ const CURRENCIES: [string, string, number][] = [
           {" "}<a href="/tools/card-installment/">카드 할부 수수료 계산기</a>로 회차별 수수료를 보세요.
         </p>
       </details>
+
+      <AffiliateBox id="klook-overseas-fee" placement="tool_result" afterInput />
 
       <AdSlot label="overseas-payment-fee-result" />
     </main>

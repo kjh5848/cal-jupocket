@@ -21,9 +21,9 @@
  * 다음 빌드 전까지는 상자가 남을 수 있다 — 그래서 테스트가 14일 앞서 알린다.
  */
 
-export type AffiliateNetwork = "dbdbdeep" | "adlix" | "dbsense";
+export type AffiliateNetwork = "dbdbdeep" | "adlix" | "dbsense" | "linkprice";
 /** car-lease 는 자동차 리스·렌트만 — 타이어 렌탈은 주제 무관이라 넣지 않는다. */
-export type AffiliateCategory = "moving" | "legal" | "cleaning" | "startup" | "car-lease";
+export type AffiliateCategory = "moving" | "legal" | "cleaning" | "startup" | "car-lease" | "travel";
 
 export interface Affiliate {
   /** 글에서 부르는 이름. 바꾸면 그 id 를 쓰는 글도 같이 고쳐야 한다(테스트가 잡는다). */
@@ -43,7 +43,17 @@ export interface Affiliate {
   title: string;
   /** 상자 한 줄 설명 */
   blurb: string;
+  /** 버튼 글자. 없으면 "바로 가기". */
+  cta?: string;
+  /**
+   * 버튼 아래 고지. 견적 신청처럼 연락처가 업체로 넘어가는 링크는 그 사실을 반드시 적는다
+   * (수익화 대책 V1 6절). 링크프라이스 광고주는 네트워크가 정한 대가성 문구를 원문 그대로 쓴다.
+   */
+  notice?: string;
 }
+
+/** 링크프라이스 필수 대가성 문구(광고주 상세 화면 원문, 2026-12-06 확인). 고쳐 쓰지 않는다. */
+const LP_NOTICE = "이 포스팅은 제휴마케팅이 포함된 광고로 커미션을 지급 받습니다.";
 
 export const affiliates: Affiliate[] = [
   {
@@ -58,6 +68,65 @@ export const affiliates: Affiliate[] = [
     active: true,
     title: "이사 견적, 여러 업체 한 번에 받아 보기",
     blurb: "날짜·짐 양을 한 번 적으면 이사업체 견적을 비교해 볼 수 있습니다.",
+    cta: "견적 신청하러 가기",
+    notice:
+      "신청하면 적은 이름·연락처가 이사업체에 전달되고, 업체에서 전화나 문자가 옵니다. 이 링크로 신청이 접수되면 JU포켓이 광고비를 받습니다.",
+  },
+  // ── 링크프라이스(여행) — 2026-12-06 사용자 승인. 광고주 화면의 요율표 종료일이 2026-12-31 이라
+  //    연초에 요율·금지 사항을 다시 확인한다(링크 자체의 만료일 안내는 없어 expiresOn 은 비움).
+  //    문구에 할인율·혜택·"최저가"를 쓰지 않는다 — 클룩은 없는 혜택·과장 표현이 있으면 실적 무효·제휴 종료.
+  //    쪽마다 id 를 따로 둬서 어느 쪽에서 눌렸는지 센다.
+  {
+    id: "klook-overseas-fee",
+    network: "linkprice",
+    advertiser: "클룩",
+    category: "travel",
+    url: "https://linkmoa.kr/click.php?m=klook&a=A100711214&l=9999&l_cd1=3&l_cd2=0&tu=https%3A%2F%2Fwww.klook.com%2Fko%2F",
+    issuedOn: "2026-12-06",
+    active: true,
+    title: "여행지 입장권·교통패스, 출발 전에 예약하기",
+    blurb: "클룩에서 입장권·투어·교통패스를 미리 예약할 수 있습니다.",
+    cta: "클룩에서 보기",
+    notice: LP_NOTICE,
+  },
+  {
+    id: "klook-japan",
+    network: "linkprice",
+    advertiser: "클룩",
+    category: "travel",
+    url: "https://linkmoa.kr/click.php?m=klook&a=A100711214&l=9999&l_cd1=3&l_cd2=0&tu=https%3A%2F%2Fwww.klook.com%2Fko%2Fcoureg%2F12-japan-things-to-do%2F",
+    issuedOn: "2026-12-06",
+    active: true,
+    title: "일본 교통패스·입장권, 출발 전에 예약하기",
+    blurb: "클룩에서 일본 지역별 교통패스·입장권·투어를 볼 수 있습니다.",
+    cta: "클룩에서 보기",
+    notice: LP_NOTICE,
+  },
+  {
+    id: "mrt-duty-free",
+    network: "linkprice",
+    advertiser: "마이리얼트립",
+    category: "travel",
+    url: "https://linkmoa.kr/click.php?m=myrealtrip&a=A100711214&l=9999&l_cd1=3&l_cd2=0&tu=https%3A%2F%2Fwww.myrealtrip.com%2F",
+    issuedOn: "2026-12-06",
+    active: true,
+    title: "현지 투어·입장권, 출국 전에 미리 보기",
+    blurb: "마이리얼트립에서 여행지별 투어·입장권 상품을 볼 수 있습니다.",
+    cta: "마이리얼트립에서 보기",
+    notice: LP_NOTICE,
+  },
+  {
+    id: "mrt-liquor",
+    network: "linkprice",
+    advertiser: "마이리얼트립",
+    category: "travel",
+    url: "https://linkmoa.kr/click.php?m=myrealtrip&a=A100711214&l=9999&l_cd1=3&l_cd2=0&tu=https%3A%2F%2Fwww.myrealtrip.com%2F",
+    issuedOn: "2026-12-06",
+    active: true,
+    title: "현지 투어·입장권, 출국 전에 미리 보기",
+    blurb: "마이리얼트립에서 여행지별 투어·입장권 상품을 볼 수 있습니다.",
+    cta: "마이리얼트립에서 보기",
+    notice: LP_NOTICE,
   },
   {
     id: "legal-registry",
