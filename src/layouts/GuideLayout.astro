@@ -27,6 +27,7 @@ import ArticleMeta from "../components/ArticleMeta.astro";
 import ShareButtons from "../components/ShareButtons.astro";
 import { ogPathFor } from "../lib/og-pages";
 import { ORG_ID } from "../data/org";
+import { disclaimerTopicFor } from "../lib/disclaimer-topic";
 import "../styles/global.css";
 
 interface Props {
@@ -119,7 +120,7 @@ const faqLd = faq?.length
         <CalcCta path={path} where="end" />
         <RelatedLines path={path} />
         <ShareButtons title={title} />
-        <Disclaimer variant="guide" />
+        <Disclaimer variant="guide" topic={disclaimerTopicFor(path)} />
       </article>
     </main>
     <SiteFooter />

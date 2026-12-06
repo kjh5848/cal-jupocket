@@ -20,6 +20,7 @@ const T = ui(locale);
   <nav class="site-footer-nav" aria-label="Site">
     {locale === "ko" && <a href="/about/">소개·검증 원칙</a>}
     <a href="/privacy/">{T.privacy}</a>
+    {locale === "ko" && <a href="mailto:contact@jupocket.com">문의</a>}
     {
       locale === "ko" &&
         liveSocials.map((s) => (

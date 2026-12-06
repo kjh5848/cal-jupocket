@@ -5,10 +5,14 @@
  * 계산 결과가 없는 페이지에서 "계산 결과"라는 표현이 나오지 않게 한다.
  * 돈/세금 관련 문구라 생략하지 않는다.
  */
+import { GUIDE_DISCLAIMER, type DisclaimerTopic } from "../lib/disclaimer-topic";
+
 interface Props {
   variant?: "calculator" | "guide";
+  /** 가이드 글의 주제. 세금이 아닌 글에 세금 문구가 나가지 않게 한다(lib/disclaimer-topic.ts). */
+  topic?: DisclaimerTopic;
 }
-const { variant = "calculator" } = Astro.props;
+const { variant = "calculator", topic = "tax" } = Astro.props;
 ---
 
 {
@@ -19,10 +23,6 @@ const { variant = "calculator" } = Astro.props;
       사안은 세무사 등 전문가와 상담하시기 바랍니다.
     </p>
   ) : (
-    <p class="disclaimer">
-      이 글은 세금 개념을 이해하기 쉽게 설명한 참고용 콘텐츠이며, 법률·세무
-      자문이 아닙니다. 실제 세액은 국세청 홈택스 신고 시 확정되며, 개별
-      사안은 세무사 등 전문가와 상담하시기 바랍니다.
-    </p>
+    <p class="disclaimer">{GUIDE_DISCLAIMER[topic]}</p>
   )
 }
