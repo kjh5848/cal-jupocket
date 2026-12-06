@@ -19,7 +19,7 @@ const LOCALES = ["ja", "en-us", "en-gb", "en-ca", "en-au", "en-sg", "de", "fr", 
 const TOOLS = ["compound", "date-diff", "dday", "debt-payoff", "percent", "sec-convert", "unix-time"];
 
 /**
- * 2026-12-06 넓힘 — 나라판 전체와 한국어 가이드 중 얇은 글 58편(사용자 결정).
+ * 2026-12-06 넓힘 — 나라판 전체와 한국어 가이드 중 얇은 글 58편(사용자 결정). 같은 날 이사 글 2편(포장이사·월세 복비)은 보강해 다시 넣어 56편.
  *
  * 2026-12-05 색인 검사(사이트맵 303개): 한국어 가이드 222편 중 색인 91편, 나라판 46쪽은 전부 색인.
  * 구글이 수집을 멈춘 것이 아니라 사이트 전체를 낮게 본 상태였다. 서비스를 "한국 제도에서 내 경우를
@@ -37,10 +37,9 @@ const GUIDES = new Set([
   "health-insurance-premium", "health-insurance-refund", "hometown-donation-credit", "interest-income-tax",
   "irp-cancellation-tax", "jongbu-joint", "jongbu-multi-home", "jongbu-payment",
   "jongbu-rate", "jongbu-reform", "land-capital-gains-rate", "long-term-care-premium",
-  "lotto-net-amount", "lotto-tax", "medical-credit-limit", "monthly-rent-brokerage-fee",
+  "lotto-net-amount", "lotto-tax", "medical-credit-limit",
   "multi-home-surcharge", "national-tax-refund", "night-shift-pay", "officetel-acquisition-tax",
-  "ordinary-hourly-wage", "ordinary-wage", "other-income-tax-rate", "overtime-pay",
-  "packing-vs-half-packing", "payment-statement", "payslip", "payslip-issue",
+  "ordinary-hourly-wage", "ordinary-wage", "other-income-tax-rate", "overtime-pay", "payment-statement", "payslip", "payslip-issue",
   "pension-income-tax", "pension-mid-withdrawal", "pension-receipt-method", "pension-termination",
   "real-estate-acquisition-tax", "regional-health-insurance", "religious-donation-credit", "resident-tax",
   "severance-interim-settlement", "severance-irp", "severance-tax", "simplified-payment-statement",

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { guideMeta } from "../guide-meta";
+import { isSearchExcluded } from "../search-exclude.mjs";
 
 /**
  * RSS — 네이버 서치어드바이저에 제출한 피드.
@@ -33,14 +34,17 @@ const FEED = join(process.cwd(), "dist/rss.xml");
 const built = existsSync(FEED);
 const xml = built ? readFileSync(FEED, "utf-8") : "";
 
+// 검색에서 뺀 글(noindex)은 RSS 에도 싣지 않는다.
+const feedSlugs = slugs.filter((s) => !isSearchExcluded(`/guide/${s}/`));
+
 describe.skipIf(!built)("rss.xml", () => {
-  it("가이드 글 수만큼 item 이 있다", () => {
-    expect((xml.match(/<item>/g) ?? []).length).toBe(slugs.length);
+  it("검색에서 빼지 않은 가이드 글 수만큼 item 이 있다", () => {
+    expect((xml.match(/<item>/g) ?? []).length).toBe(feedSlugs.length);
   });
 
   it("링크가 전부 절대 주소이고 사이트맵에 있는 주소다", () => {
     const links = [...xml.matchAll(/<link>(https:\/\/jupocket\.com\/guide\/[^<]+)<\/link>/g)].map((m) => m[1]);
-    expect(links.length).toBe(slugs.length);
+    expect(links.length).toBe(feedSlugs.length);
     const sm = readFileSync(join(process.cwd(), "dist/sitemap-0.xml"), "utf-8");
     expect(links.filter((l) => !sm.includes(`<loc>${l}</loc>`))).toEqual([]);
   });

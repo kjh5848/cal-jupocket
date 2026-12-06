@@ -10,6 +10,8 @@
  */
 import { guideMeta } from "../lib/guide-meta";
 
+import { isSearchExcluded } from "../lib/search-exclude.mjs";
+
 const SITE = "https://jupocket.com";
 
 const esc = (s: string) =>
@@ -19,7 +21,7 @@ const esc = (s: string) =>
 const rfc822 = (d: string) => new Date(`${d}T00:00:00+09:00`).toUTCString();
 
 export function GET() {
-  const items = guideMeta().filter((g) => g.updated);
+  const items = guideMeta().filter((g) => g.updated && !isSearchExcluded(g.path)); // 검색에서 뺀 글은 RSS 에도 싣지 않는다
   const latest = items[0]?.updated;
   const body = items
     .map(

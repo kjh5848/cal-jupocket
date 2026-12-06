@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { resolveUpdated } from "../guide-meta";
+import { isSearchExcluded } from "../search-exclude.mjs";
 
 /**
  * 사이트맵 — lastmod 가 붙어야 할 곳에 붙었는지.
@@ -26,7 +27,8 @@ const entries: Entry[] = [
 const guideSlugs = (() => {
   const dir = join(process.cwd(), "src/pages/guide");
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((s) => existsSync(join(dir, s, "index.astro")));
+  // 검색에서 뺀 글(noindex)은 사이트맵에도 없어야 하므로 세지 않는다.
+  return readdirSync(dir).filter((s) => existsSync(join(dir, s, "index.astro")) && !isSearchExcluded(`/guide/${s}/`));
 })();
 
 describe.skipIf(!built)("사이트맵", () => {
