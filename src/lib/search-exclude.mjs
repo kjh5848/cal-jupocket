@@ -18,11 +18,44 @@
 const LOCALES = ["ja", "en-us", "en-gb", "en-ca", "en-au", "en-sg", "de", "fr", "es", "zh-tw", "zh-hk", "id"];
 const TOOLS = ["compound", "date-diff", "dday", "debt-payoff", "percent", "sec-convert", "unix-time"];
 
-const RE = new RegExp(`^/(${LOCALES.join("|")})/tools/(${TOOLS.join("|")})/?$`);
+/**
+ * 2026-12-06 넓힘 — 나라판 전체와 한국어 가이드 중 얇은 글 58편(사용자 결정).
+ *
+ * 2026-12-05 색인 검사(사이트맵 303개): 한국어 가이드 222편 중 색인 91편, 나라판 46쪽은 전부 색인.
+ * 구글이 수집을 멈춘 것이 아니라 사이트 전체를 낮게 본 상태였다. 서비스를 "한국 제도에서 내 경우를
+ * 따져 주는 곳"으로 좁힌다.
+ *  - 나라판: 남아 있던 46쪽(나라별 첫 화면·도구·글)도 뺀다. 급락 전 석 달(8~10월) 노출 2,166회, 클릭 8회.
+ *  - 가이드: 색인 안 됨 + 급락 전 석 달 클릭 0회 + 본문 1,500자 미만인 글. 전세·대출 글과 계산기는 남겼다.
+ *    목록 근거: docs/reports/검색정리후보_V0_261206.md
+ *
+ * 글을 보강해 다시 내보내려면 GUIDES 에서 그 줄을 지운다.
+ */
+const GUIDES = new Set([
+  "apartment-acquisition-tax", "business-income-tax", "comprehensive-tax-base", "dc-pension",
+  "deposit-interest", "deposit-simple-compound", "diligent-business", "dividend-income-tax",
+  "dsr", "dsr-limit", "employment-insurance-premium", "financial-income-tax",
+  "health-insurance-premium", "health-insurance-refund", "hometown-donation-credit", "interest-income-tax",
+  "irp-cancellation-tax", "jongbu-joint", "jongbu-multi-home", "jongbu-payment",
+  "jongbu-rate", "jongbu-reform", "land-capital-gains-rate", "long-term-care-premium",
+  "lotto-net-amount", "lotto-tax", "medical-credit-limit", "monthly-rent-brokerage-fee",
+  "multi-home-surcharge", "national-tax-refund", "night-shift-pay", "officetel-acquisition-tax",
+  "ordinary-hourly-wage", "ordinary-wage", "other-income-tax-rate", "overtime-pay",
+  "packing-vs-half-packing", "payment-statement", "payslip", "payslip-issue",
+  "pension-income-tax", "pension-mid-withdrawal", "pension-receipt-method", "pension-termination",
+  "real-estate-acquisition-tax", "regional-health-insurance", "religious-donation-credit", "resident-tax",
+  "severance-interim-settlement", "severance-irp", "severance-tax", "simplified-payment-statement",
+  "stock-breakeven", "tax-base", "tax-refund-lookup", "wage-ledger",
+  "withholding-status-report", "withholding-tax",
+]);
 
-/** 경로(또는 전체 주소)가 검색에서 빼는 나라판 도구인가. */
+const LOCALE_RE = new RegExp(`^/(${LOCALES.join("|")})(/|$)`);
+const GUIDE_RE = /^\/guide\/([^/]+)\/?$/;
+
+/** 경로(또는 전체 주소)가 검색에서 빼는 페이지인가. */
 export function isSearchExcluded(pathOrUrl) {
   const s = String(pathOrUrl ?? "");
   const path = /^https?:\/\//.test(s) ? new URL(s).pathname : s;
-  return RE.test(path);
+  if (LOCALE_RE.test(path)) return true;
+  const g = path.match(GUIDE_RE);
+  return !!g && GUIDES.has(g[1]);
 }
