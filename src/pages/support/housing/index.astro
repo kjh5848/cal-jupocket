@@ -1,0 +1,119 @@
+---
+/**
+ * "내 지역 주거 지원 찾기" 첫 쪽 — 시도 16곳을 건수와 함께 링크로, 전국 공통 지원은 아래에 접어 정적으로 싣는다.
+ *
+ * 자료: public/data/housing-support/(정부24 보조금24 주거 관련 목록, scripts/fetch-housing-support.mjs 가 매주 갱신).
+ * 빌드 때 자료를 읽어 HTML 에 넣는다 — 검색엔진·공유 미리보기에 내용이 보인다. 자격은 판단하지 않고 원문 링크만 건다.
+ * 광고는 시도별 쪽 목록 끝에만 둔다(이 쪽에는 없음).
+ */
+import BaseHead from "../../../components/BaseHead.astro";
+import ClarityHead from "../../../components/ClarityHead.astro";
+import GtagHead from "../../../components/GtagHead.astro";
+import AdSenseHead from "../../../components/AdSenseHead.astro";
+import TrackLinks from "../../../components/TrackLinks.astro";
+import SiteHeader from "../../../components/SiteHeader.astro";
+import SiteFooter from "../../../components/SiteFooter.astro";
+import SupportCard from "../../../components/SupportCard.astro";
+import { SIDO } from "../../../data/sigungu";
+import { supportIndex, loadSupportFile } from "../../../data/housing-support-files";
+import { SUPPORT_NOTES, supportSourceLine, newest } from "../../../lib/housing-support";
+import { INDEX_TITLE, indexDescription, sidoPath } from "../../../lib/housing-support-pages";
+import "../../../styles/global.css";
+
+const idx = supportIndex;
+// 화면 순서는 sigungu.ts 의 시도 순서. 자료에 있는데 목록에 없는 시도는 빌드를 멈추는 쪽이 낫다(slugOf 가 던진다)
+const regions = SIDO.filter((s) => idx.sido[s.code]).map((s) => ({ code: s.code, name: idx.sido[s.code].name, count: idx.sido[s.code].count }));
+for (const code of Object.keys(idx.sido)) if (!SIDO.some((s) => s.code === code)) throw new Error(`sigungu.ts 에 없는 시도 코드: ${code}`);
+
+const nationFile = loadSupportFile("nation");
+if (nationFile.items.length !== idx.nation) throw new Error(`전국 지원 건수가 index.json(${idx.nation})과 다릅니다: ${nationFile.items.length}`);
+const nation = [...nationFile.items].sort(newest);
+
+const title = INDEX_TITLE;
+const description = indexDescription(idx.total, idx.nation, idx.fetchedAt);
+---
+
+<html lang="ko">
+  <head>
+    <BaseHead title={title} description={description} />
+    <ClarityHead />
+    <GtagHead />
+    <AdSenseHead />
+  </head>
+  <body class="bg-texture">
+    <SiteHeader />
+    <main>
+      <h1>내 지역 주거 지원 찾기</h1>
+      <p class="qa-lead">
+        사는 지역을 고르면 그 지역의 월세·이사비·전입·중개보수·대출이자 같은 주거 지원이 신청 기한과 신청처와 함께 나와요.
+        정부24(보조금24)에 올라온 지원 중 주거 관련 {idx.total}건(시·도 {idx.total - idx.nation}건, 전국 공통 {idx.nation}건)을 모았어요.
+      </p>
+      <p class="meta">{supportSourceLine(idx.fetchedAt)}</p>
+      <p class="meta">{SUPPORT_NOTES.notJudged} {SUPPORT_NOTES.changes}</p>
+
+      <h2 id="regions">지역 고르기</h2>
+      <ul class="sup-regions">
+        {regions.map((r) => (
+          <li><a href={sidoPath(r.code)}><span class="sup-region-name">{r.name}</span><span class="sup-region-count">{r.count}건</span></a></li>
+        ))}
+      </ul>
+      <p class="meta">건수는 그 시·도와 안의 시군구가 낸 지원이에요. 전국에 걸치는 지원은 아래에 따로 있어요.</p>
+
+      <h2 id="nation">전국 공통 지원</h2>
+      <details class="sup-nation">
+        <summary>전국 공통 지원 {nation.length}건 펼치기</summary>
+        <div class="sup-list">
+          {nation.map((it) => <SupportCard item={it} />)}
+        </div>
+      </details>
+
+      <h2>함께 보면 좋은 곳</h2>
+      <ul>
+        <li><a href="/tools/housing-loan-finder/">전월세 대출 찾기</a> — 나이·소득·보증금으로 주택도시기금 대출 조건 확인</li>
+        <li><a href="/guide/moving-checklist/">이사 체크리스트</a> — 이사 전·이삿날·14일 안에 할 일</li>
+        <li><a href="/guide/move-in-report/">전입신고 확정일자</a> — 전입신고 14일, 확정일자는 기한 없음</li>
+      </ul>
+      <p class="meta">
+        출처: {idx.source}(이용허락범위 제한 없음). JU포켓은 정부24·지방자치단체가 아니며, 신청과 자격 심사는 해당 기관이 해요.
+      </p>
+    </main>
+    <SiteFooter />
+    <TrackLinks />
+  </body>
+</html>
+
+<style>
+  .sup-regions {
+    list-style: none;
+    margin: var(--s-3) 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: var(--s-2);
+  }
+  .sup-regions a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    padding: var(--s-2) var(--s-3);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    text-decoration: none;
+  }
+  .sup-region-name {
+    font-weight: 700;
+  }
+  .sup-region-count {
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+  .sup-nation > summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>

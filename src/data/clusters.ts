@@ -362,6 +362,7 @@ export const clusters: Cluster[] = [
       { href: "/guide/beotimmok-apply-deadline/", title: "버팀목 전세대출 신청기간과 서류 — 잔금일·전입일 중 빠른 날부터 3개월, 갱신과 은행 대출 대환", kind: "guide", icon: "checklist" },
       { href: "/guide/youth-wolse-loan/", title: "청년 월세 대출 두 가지 — 청년전용 보증부월세대출과 주거안정월세대출의 대상·한도·금리 비교", kind: "guide", icon: "checklist" },
       { href: "/tools/housing-loan-finder/", title: "전월세 대출 찾기", kind: "calc", icon: "checklist", blurb: "나이·혼인·소득·순자산·보증금 → 신혼·청년·신생아 전세·월세·구입 대출 9가지 중 조건에 맞아 보이는 곳" },
+      { href: "/support/housing/", title: "내 지역 주거 지원 찾기", kind: "calc", icon: "checklist", blurb: "지역을 고르면 월세·이사비·전입·중개보수 같은 주거 지원과 신청 기한·신청처(정부24 원문)" },
     ],
   },
   /*

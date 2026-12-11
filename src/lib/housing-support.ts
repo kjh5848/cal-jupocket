@@ -118,7 +118,7 @@ export interface SupportPick {
 }
 
 const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
-const newest = (a: SupportItem, b: SupportItem) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : a.id.localeCompare(b.id));
+export const newest = (a: SupportItem, b: SupportItem) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : a.id.localeCompare(b.id));
 
 /** 같은 서비스ID, 또는 같은 기관의 같은 이름이면 하나로 */
 function dedupe(items: SupportItem[]): SupportItem[] {

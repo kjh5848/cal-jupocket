@@ -1,0 +1,190 @@
+---
+/**
+ * "<시도> 주거 지원 찾기" — 시도별 쪽 16개. 빌드 때 자료(public/data/housing-support/<코드>.json)에서 정적으로 만든다.
+ *
+ * - 지원 항목 전부가 HTML 에 들어 있다(검색엔진·공유 미리보기용). 거르기(종류·시군구)는 scripts/housing-support-filter.ts 가
+ *   보이기/숨기기만 하고, 스크립트가 없어도 전체 목록이 보인다.
+ * - 시군구마다 제목에 id 가 있어 /support/housing/<시도>/#<id> 로 공유할 수 있다. 시·도 단위 지원은 "시·도 전체" 묶음(#sido).
+ * - 신청 기한은 해석하지 않고 원문 그대로 보여 준다. 자격은 판단하지 않는다.
+ * - 광고는 목록이 끝난 뒤 한 곳에만 둔다.
+ */
+import BaseHead from "../../../../components/BaseHead.astro";
+import ClarityHead from "../../../../components/ClarityHead.astro";
+import GtagHead from "../../../../components/GtagHead.astro";
+import AdSenseHead from "../../../../components/AdSenseHead.astro";
+import AdSlot from "../../../../components/AdSlot.astro";
+import TrackLinks from "../../../../components/TrackLinks.astro";
+import SiteHeader from "../../../../components/SiteHeader.astro";
+import SiteFooter from "../../../../components/SiteFooter.astro";
+import SupportCard from "../../../../components/SupportCard.astro";
+import { SIDO } from "../../../../data/sigungu";
+import { supportIndex, loadSupportFile } from "../../../../data/housing-support-files";
+import { SUPPORT_NOTES, supportSourceLine } from "../../../../lib/housing-support";
+import {
+  KIND_FILTERS, countGroups, factsOf, groupSupport, sidoDescription, sidoPath, sidoTitle, slugOf,
+} from "../../../../lib/housing-support-pages";
+import "../../../../styles/global.css";
+
+export function getStaticPaths() {
+  // 자료에 있는 시도 전부. 주소 조각이 없는 시도가 생기면 slugOf 가 던져 빌드가 멈춘다(조용히 빠지지 않는다)
+  return Object.keys(supportIndex.sido).map((code) => ({ params: { sido: slugOf(code) }, props: { code } }));
+}
+
+const { code } = Astro.props as { code: string };
+const idx = supportIndex;
+const name = idx.sido[code].name; // index.json 의 시도 이름 그대로
+const file = loadSupportFile(code);
+if (file.items.length !== idx.sido[code].count) throw new Error(`${name}: 자료 ${file.items.length}건, index.json ${idx.sido[code].count}건 — 모양이 틀린 항목이 버려졌거나 파일이 어긋남`);
+
+const groups = groupSupport(file.items, name);
+const f = factsOf(file.items);
+const title = sidoTitle(name, f);
+const description = sidoDescription(name, f, idx.fetchedAt);
+const nSido = groups.sido.length;
+const nLocal = file.items.length - nSido;
+const shownTotal = countGroups(groups);
+if (shownTotal !== file.items.length) throw new Error(`${name}: 묶고 나니 건수가 달라졌습니다`);
+const others = SIDO.filter((s) => idx.sido[s.code] && s.code !== code);
+---
+
+<html lang="ko">
+  <head>
+    <BaseHead title={title} description={description} />
+    <ClarityHead />
+    <GtagHead />
+    <AdSenseHead />
+  </head>
+  <body class="bg-texture">
+    <SiteHeader />
+    <main class="sup-root" data-count={file.items.length}>
+      <p class="meta"><a href="/support/housing/">주거 지원 찾기</a> › {name}</p>
+      <h1>{name} 주거 지원 찾기</h1>
+      <p class="qa-lead">
+        {name}의 주거 지원 {file.items.length}건이에요(시·도 전체 {nSido}건, 시군구 {nLocal}건). 정부24(보조금24) 원문의 신청 기한·신청 방법·전화를 그대로 보여 주고, 신청은 정부24나 해당 기관에서 해요.
+      </p>
+      <p class="meta">{supportSourceLine(idx.fetchedAt)}</p>
+      <p class="meta"><strong>{SUPPORT_NOTES.notJudged}</strong> 신청 기간과 조건은 바뀔 수 있으니 정부24 원문에서 확인하세요. 신청 기한은 원문에 적힌 그대로예요.</p>
+
+      <div class="sup-controls" id="sup-controls" hidden>
+        <div class="sup-filter" role="group" aria-label="지원 종류">
+          {KIND_FILTERS.map((k) => (
+            <button type="button" class="sup-chip" data-kind={k.key} aria-pressed={k.key === "all" ? "true" : "false"}>{k.label}</button>
+          ))}
+        </div>
+        <div class="sup-pick">
+          <label for="sup-area">시군구</label>
+          <select id="sup-area">
+            <option value="">전체</option>
+            {nSido > 0 && <option value="sido">시·도 전체</option>}
+            {groups.areas.map((a) => <option value={a.id}>{a.label}</option>)}
+          </select>
+          <button type="button" class="sup-chip" id="sup-copy">이 지역 주소 복사</button>
+        </div>
+        <p class="meta" id="sup-status" role="status" aria-live="polite">보이는 지원 {file.items.length}건</p>
+      </div>
+      <p class="meta" id="sup-kind-note" hidden>종류를 고르면, 월세·전세·집 구입 표지가 없는 지원(이사비·중개보수 등)은 어느 종류에서나 보여요. 시군구를 고르면 그 시군구와 시·도 전체 지원을 함께 보여 줘요.</p>
+
+      <div id="sup-list">
+        {nSido > 0 && (
+          <section class="sup-area" id="sido" data-area="sido" aria-labelledby="sido-h">
+            <h2 id="sido-h">시·도 전체 <span class="sup-count">{nSido}건</span></h2>
+            <p class="meta">{name} 전체에 걸쳐 {name}이(가) 운영하는 지원이에요.</p>
+            {groups.sido.map((it) => <SupportCard item={it} />)}
+          </section>
+        )}
+        {groups.areas.map((a) => (
+          <section class="sup-area" id={a.id} data-area={a.id} aria-labelledby={`${a.id}-h`}>
+            <h2 id={`${a.id}-h`}>{a.label} <span class="sup-count">{a.items.length}건</span></h2>
+            {a.note && <p class="meta">{a.note}</p>}
+            {a.items.map((it) => <SupportCard item={it} />)}
+          </section>
+        ))}
+      </div>
+      <p class="sup-empty" id="sup-empty" hidden>고른 조건에 맞는 지원이 이 목록에 없어요. 종류를 &quot;전체&quot;로 바꿔 보세요.</p>
+
+      <p class="meta">
+        출처: {idx.source} · 받아 온 날 {idx.fetchedAt}. 전국에 걸치는 지원은 <a href="/support/housing/#nation">첫 쪽 아래</a>에 있어요.
+      </p>
+
+      <AdSlot label="housing-support-region-end" />
+
+      <h2>다른 지역</h2>
+      <ul class="sup-others">
+        {others.map((s) => <li><a href={sidoPath(s.code)}>{idx.sido[s.code].name}</a></li>)}
+      </ul>
+      <p>
+        함께 보면 좋은 곳: <a href="/tools/housing-loan-finder/">전월세 대출 찾기</a> · <a href="/guide/moving-checklist/">이사 체크리스트</a>
+      </p>
+    </main>
+    <SiteFooter />
+    <TrackLinks />
+    <script src="../../../../scripts/housing-support-filter.ts"></script>
+  </body>
+</html>
+
+<style>
+  .sup-controls {
+    margin: var(--s-4) 0;
+    padding: var(--s-3) var(--s-4);
+    background: var(--surface-2);
+    border-radius: var(--r-md);
+  }
+  .sup-filter,
+  .sup-pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2);
+    margin-bottom: var(--s-2);
+  }
+  .sup-chip {
+    min-height: 44px;
+    padding: var(--s-1) var(--s-4);
+    border: 1px solid var(--field-border);
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .sup-chip[aria-pressed="true"] {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+  }
+  .sup-pick select {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 0 var(--s-3);
+    border: 1px solid var(--field-border);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  .sup-area {
+    margin-top: var(--s-5);
+    scroll-margin-top: var(--s-5);
+  }
+  .sup-area[hidden],
+  .sup-empty[hidden] {
+    display: none;
+  }
+  .sup-count {
+    color: var(--muted);
+    font-size: var(--t-sm);
+    font-weight: 400;
+  }
+  .sup-others {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-4);
+    list-style: none;
+    padding: 0;
+  }
+  .sup-others a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>

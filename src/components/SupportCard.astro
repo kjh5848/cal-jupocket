@@ -1,0 +1,111 @@
+---
+/**
+ * 주거 지원 한 건 — 정부24(보조금24) 자료의 값을 그대로 보여 준다.
+ * 값이 빈 줄은 뺀다. 신청 기한은 해석하지 않고 원문 그대로 적는다(마감·신청 가능 판정 없음).
+ * 거르기 표지(data-kinds·data-move)는 빌드 때 정해 두고, 거르는 동작은 scripts/housing-support-filter.ts 가 보이기/숨기기만 한다.
+ */
+import type { SupportItem } from "../lib/housing-support";
+import { SUPPORT_NOTES } from "../lib/housing-support";
+import { isMoveRelated, kindTags } from "../lib/housing-support-pages";
+
+interface Props {
+  item: SupportItem;
+  /** 이름 제목의 단계(기본 h3) */
+  level?: "h3" | "h4";
+}
+const { item, level = "h3" } = Astro.props;
+const Heading = level;
+const rows: [string, string][] = [
+  ["대상", item.who],
+  ["지원내용", item.what],
+  ["신청 기한", item.deadline],
+  ["신청 방법", item.how],
+  ["전화", item.tel],
+].filter((r): r is [string, string] => !!r[1]);
+---
+
+<article class="sup-card" data-id={item.id} data-kinds={kindTags(item).join(" ")} data-move={isMoveRelated(item) ? "1" : "0"}>
+  <Heading class="sup-name">{item.name}</Heading>
+  <p class="sup-org">{item.org}</p>
+  <dl class="sup-rows">
+    {rows.map(([k, v]) => (
+      <div class="sup-row">
+        <dt>{k}</dt>
+        <dd>{v}</dd>
+      </div>
+    ))}
+  </dl>
+  <p class="sup-foot">
+    <a href={item.url} target="_blank" rel="noopener">정부24에서 보기</a>
+    {item.updated && <span class="sup-updated">정부24 수정일 {item.updated}</span>}
+  </p>
+  <p class="sup-note">{SUPPORT_NOTES.changes}</p>
+</article>
+
+<style is:global>
+  .sup-card {
+    margin: var(--s-3) 0;
+    padding: var(--s-4);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+  }
+  .sup-card[hidden] {
+    display: none;
+  }
+  .sup-card .sup-name {
+    margin: 0 0 var(--s-1);
+    font-size: var(--t-lg);
+    line-height: 1.4;
+  }
+  .sup-card .sup-org {
+    margin: 0 0 var(--s-3);
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+  .sup-rows {
+    margin: 0;
+  }
+  .sup-row {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    gap: var(--s-3);
+    padding: var(--s-1) 0;
+  }
+  .sup-row dt {
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+  .sup-row dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .sup-foot {
+    margin: var(--s-3) 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2) var(--s-4);
+  }
+  .sup-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+  }
+  .sup-updated {
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+  .sup-note {
+    margin: var(--s-1) 0 0;
+    color: var(--muted);
+    font-size: var(--t-xs);
+  }
+  @media (max-width: 30rem) {
+    .sup-row {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+  }
+</style>
