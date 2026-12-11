@@ -1,0 +1,161 @@
+---
+/**
+ * "입주청소 비용 견적 계산기" — 이사 시리즈. 1) 청소 범위 조건표 만들기 2) 받은 견적 비교.
+ * 입주청소 비용 시세는 공공 출처 금액이 없어 넣지 않는다. 금액은 방문자가 넣은 견적 금액뿐.
+ * 계산: src/lib/cleaning-quote.ts(조건 정리본), src/lib/moving-quote.ts compareQuotes()(견적 비교, 항목만 다름).
+ */
+import GuideLayout from "../../../layouts/GuideLayout.astro";
+import AnswerBox from "../../../components/AnswerBox.astro";
+import AdSlot from "../../../components/AdSlot.astro";
+import AffiliateBox from "../../../components/AffiliateBox.astro";
+import { CLEAN_KINDS, HOUSE_STATES, CLEAN_SCOPE, CLEAN_COMPARE_ITEMS, ASK_ON_QUOTE, KCA_EXTRA_FEE_SHARE } from "../../../lib/cleaning-quote";
+
+const SLOTS = [0, 1, 2];
+const VERIFIED = "2026-12-11";
+const KCA_URL = "https://www.consumer.go.kr/user/ftc/consumer/cnsmrBBS/740/selectInfoCDMGCSLCDetail.do?infoId=A1081386&cntntsId=00000347";
+
+// 제목·설명은 RSS·사이트맵 메타가 문자열로 읽는다(guide-meta.ts). 숫자·금액을 넣지 않는다(cleaning-quote.test.ts 가 지킨다).
+const title = "입주청소 비용 견적 계산기 — 청소 범위 조건표를 만들어 같은 조건으로 견적을 받고, 받은 견적을 항목별로 비교합니다";
+const description =
+  "입주청소 비용 견적 계산기는 청소 종류·집 크기·집 상태·작업 범위를 고르면 업체에 그대로 보낼 청소 범위 조건표를 만들고, 받은 견적의 금액 차이와 포함 범위를 항목별로 비교합니다. 입주청소 비용 시세는 알려 주지 않습니다.";
+
+const ANSWER = `청소 종류·집 크기·집 상태·작업 범위·날짜를 고르면 업체에 그대로 보낼 청소 범위 조건표가 만들어지고, 받은 견적 2~3개는 금액 차이와 포함 범위를 나란히 비교할 수 있습니다. 한국소비자원은 최근 3년간 청소·하수도위생서비스 피해구제 가운데 추가 비용 요구로 인한 피해가 전체의 ${KCA_EXTRA_FEE_SHARE}라고 밝혔고, 그래서 포함 범위와 추가 요금 조건을 견적에 글로 남기는 것이 중요합니다. 이 계산기는 입주청소 비용 시세를 알려 주지 않습니다.`;
+
+const QA = [
+  { q: "입주청소 비용 시세는 왜 없나요?", a: "공공기관이 평수별 입주청소 비용을 조사해 낸 금액을 찾지 못해서 넣지 않았습니다. 출처 없는 금액을 시세처럼 보여 주지 않으려는 것입니다. 대신 같은 범위 조건표로 여러 업체에 견적을 받아 직접 비교할 수 있게 했고, 어느 견적이 낫다는 판단은 하지 않습니다." },
+  { q: "청소 범위를 왜 글로 남겨야 하나요?", a: `한국소비자원이 2026년 7월 21일 게시한 자료에 따르면 최근 3년간 청소·하수도위생서비스 피해구제에서 추가 비용 요구로 인한 피해가 전체의 ${KCA_EXTRA_FEE_SHARE}입니다. 현장에서 범위가 다르다며 추가 요금을 요구받는 일을 줄이려면, 어떤 작업이 포함되고 제외되는지와 추가 요금이 붙는 조건을 견적에 적어 두는 것이 좋습니다.` },
+  { q: "견적을 받을 때 무엇을 적어 달라고 하나요?", a: `${ASK_ON_QUOTE.join(", ")}을 견적에 적어 달라고 요청하세요. 조건표 끝에 같은 목록이 붙어 있어 그대로 업체에 보낼 수 있습니다.` },
+];
+---
+
+<GuideLayout title={title} description={description} updated="2026-12-11" faq={QA}>
+  <h1>{title}</h1>
+  <AnswerBox text={ANSWER} />
+
+  <section class="calc-card" aria-labelledby="cc-h">
+    <h2 id="cc-h">1. 입주청소 작업 범위 조건표 만들기</h2>
+    <p class="meta">이사 나가거나 들어갈 때의 청소를 기준으로, 고르는 대로 업체에 그대로 보낼 수 있는 조건 정리 글이 만들어집니다. 입력한 값은 서버로 보내지 않고 이 브라우저 안에서만 씁니다.</p>
+    <div class="calc-input-wrap">
+      <label for="cc-kind">청소 종류</label>
+      <select id="cc-kind">
+        {CLEAN_KINDS.map((k) => <option value={k.id}>{k.label}</option>)}
+      </select>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="cc-pyeong">집 크기</label>
+      <input type="number" inputmode="numeric" min="1" max="200" step="1" id="cc-pyeong" value="24" />
+      <span class="unit">평</span>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="cc-state">집 상태</label>
+      <select id="cc-state">
+        {HOUSE_STATES.map((s) => <option value={s.id}>{s.label}</option>)}
+      </select>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="cc-rooms">방 수</label>
+      <input type="number" inputmode="numeric" min="0" max="20" id="cc-rooms" />
+      <span class="unit">개</span>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="cc-baths">화장실 수</label>
+      <input type="number" inputmode="numeric" min="0" max="10" id="cc-baths" />
+      <span class="unit">개</span>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="cc-verandas">베란다 수</label>
+      <input type="number" inputmode="numeric" min="0" max="10" id="cc-verandas" />
+      <span class="unit">개</span>
+    </div>
+    <fieldset class="mq-fs">
+      <legend>작업 범위</legend>
+      {CLEAN_SCOPE.map((s) => <label class="mq-check"><input type="checkbox" name="cc-scope" value={s.id} />{s.label}</label>)}
+    </fieldset>
+    <div class="calc-input-wrap">
+      <label for="cc-date">희망 날짜</label>
+      <input type="date" id="cc-date" />
+    </div>
+    <p class="meta" id="cc-date-info" aria-live="polite">날짜를 고르면 요일과 주말 여부가 나옵니다.</p>
+    <div class="calc-input-wrap">
+      <label for="cc-elev">엘리베이터</label>
+      <select id="cc-elev"><option value="">모름·선택 안 함</option><option value="yes">있음</option><option value="no">없음</option></select>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="cc-parking">주차</label>
+      <select id="cc-parking"><option value="">모름·선택 안 함</option><option value="yes">가능</option><option value="no">불가</option></select>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="cc-other">기타 요청(직접 입력)</label>
+      <input type="text" id="cc-other" maxlength="100" />
+    </div>
+    <div class="calc-input-wrap">
+      <label for="cc-out">업체에 보낼 조건 정리</label>
+      <textarea id="cc-out" rows="16" readonly aria-live="polite"></textarea>
+    </div>
+    <button type="button" id="cc-copy" class="mq-btn">정리본 복사</button>
+    <p class="meta" id="cc-copy-msg" role="status"></p>
+  </section>
+
+  <AffiliateBox id="cleaning-movein" placement="tool_result" afterInput />
+
+  <section class="calc-card" aria-labelledby="cr-h">
+    <h2 id="cr-h">2. 받은 견적 비교</h2>
+    <p class="meta">견적 금액과 견적에 포함이라고 적힌 범위만 체크하세요. 포함되지 않은 항목의 값은 추정해 더하지 않고, 어느 견적이 낫다는 판단도 하지 않습니다. 금액을 넣은 견적만 비교합니다.</p>
+    {SLOTS.map((i) => (
+      <fieldset class="mq-fs">
+        <legend>견적 {"ABC"[i]}</legend>
+        <div class="calc-input-wrap">
+          <label for={`cr-name-${i}`}>업체 이름(선택, 비우면 견적 {"ABC"[i]})</label>
+          <input type="text" id={`cr-name-${i}`} maxlength="30" />
+        </div>
+        <div class="calc-input-wrap">
+          <label for={`cr-amount-${i}`}>견적 금액</label>
+          <input type="text" inputmode="numeric" id={`cr-amount-${i}`} data-won />
+          <span class="unit">원</span>
+        </div>
+        <div class="mq-checks">
+          {CLEAN_COMPARE_ITEMS.map((s) => <label class="mq-check"><input type="checkbox" name={`cr-inc-${i}`} value={s.id} />{s.label} 포함</label>)}
+        </div>
+      </fieldset>
+    ))}
+    <div id="cr-result" aria-live="polite" aria-atomic="true"></div>
+  </section>
+
+  <h2>{QA[0].q}</h2>
+  <p class="qa-lead">{QA[0].a}</p>
+  <p>이사 견적은 <a href="/guide/moving-quote-calculator/">포장이사 비용 견적 계산기</a>에서 같은 방식으로 조건표를 만들고 비교할 수 있습니다.</p>
+
+  <h2>{QA[1].q}</h2>
+  <p class="qa-lead">{QA[1].a}</p>
+
+  <AdSlot />
+
+  <h2>{QA[2].q}</h2>
+  <p class="qa-lead">{QA[2].a}</p>
+  <ul>
+    {ASK_ON_QUOTE.map((q) => <li>{q}</li>)}
+  </ul>
+
+  <h2>관련 글</h2>
+  <ul>
+    <li><a href="/guide/moving-quote-calculator/">포장이사 비용 견적 계산기</a></li>
+    <li><a href="/guide/moving-checklist/">이사 체크리스트 — 이사 전·이삿날·14일 안에 할 일</a></li>
+    <li><a href="/guide/move-in-report/">전입신고 확정일자 — 전입신고 14일, 확정일자는 기한 없음</a></li>
+  </ul>
+
+  <h2>출처</h2>
+  <p>{VERIFIED} 확인. 추가 비용 요구 비율은 아래 한국소비자원 게시글의 한 문장만 인용했습니다.</p>
+  <ul>
+    <li><a href={KCA_URL} rel="noopener nofollow" target="_blank">한국소비자원 「청소·하수도위생서비스, 현장 추가 비용 요구 주의하세요!」(2026-07-21 게시)</a></li>
+  </ul>
+
+  <script src="../../../scripts/cleaning-quote.ts"></script>
+
+  <style is:global>
+    .mq-fs { border: 1px solid var(--field-border); border-radius: var(--r-sm); padding: 10px 12px; margin: 10px 0; }
+    .mq-fs legend { font-weight: 600; padding: 0 6px; }
+    .mq-check { display: inline-flex; align-items: center; gap: 6px; margin: 4px 14px 4px 0; }
+    #cc-out { width: 100%; font: inherit; line-height: 1.5; box-sizing: border-box; }
+    .mq-btn { padding: 10px 16px; border-radius: var(--r-sm); border: 1px solid currentColor; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+  </style>
+</GuideLayout>

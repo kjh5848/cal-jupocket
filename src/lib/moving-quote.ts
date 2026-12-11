@@ -229,7 +229,8 @@ export interface CompareResult {
   reask: string[];
 }
 
-export function compareQuotes(entries: QuoteEntry[]): CompareResult {
+/** 비교할 항목 목록은 인자로 받는다(기본은 이사 항목). 입주청소 쪽도 이 함수를 쓴다. */
+export function compareQuotes(entries: QuoteEntry[], items: { id: string; label: string }[] = SERVICE_ITEMS): CompareResult {
   const list = entries
     .map((e, idx) => ({ ...e, name: e.name.trim() || `견적 ${String.fromCharCode(65 + idx)}`, amount: clean(e.amount) }))
     .filter((e) => e.amount > 0);
@@ -241,7 +242,7 @@ export function compareQuotes(entries: QuoteEntry[]): CompareResult {
     diffPct: min > 0 ? Math.round(((e.amount - min) / min) * 1000) / 10 : 0,
     lowest: e.amount === min,
   }));
-  const matrix = SERVICE_ITEMS.map((s) => {
+  const matrix = items.map((s) => {
     const included = list.map((e) => e.included.includes(s.id));
     return { id: s.id, label: s.label, included, differs: included.some((x) => x) && included.some((x) => !x) };
   });
