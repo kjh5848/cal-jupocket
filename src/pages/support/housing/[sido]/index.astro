@@ -82,19 +82,19 @@ const others = SIDO.filter((s) => idx.sido[s.code] && s.code !== code);
         </div>
         <p class="meta" id="sup-status" role="status" aria-live="polite">보이는 지원 {file.items.length}건</p>
       </div>
-      <p class="meta" id="sup-kind-note" hidden>종류를 고르면, 월세·전세·집 구입 표지가 없는 지원(이사비·중개보수 등)은 어느 종류에서나 보여요. 시군구를 고르면 그 시군구와 시·도 전체 지원을 함께 보여 줘요.</p>
+      <p class="meta" id="sup-kind-note" hidden>종류를 고르면, 월세·전세·집 구입 표지가 없는 지원(이사비·중개보수 등)은 어느 종류에서나 보여요. 시군구를 고르면 그 시군구에 걸치는 지원(시 단위 지원 포함)과 시·도 전체 지원을 함께 보여 줘요.</p>
 
       <div id="sup-list">
         {nSido > 0 && (
-          <section class="sup-area" id="sido" data-area="sido" aria-labelledby="sido-h">
-            <h2 id="sido-h">시·도 전체 <span class="sup-count">{nSido}건</span></h2>
-            <p class="meta">{name} 전체에 걸쳐 {name}이(가) 운영하는 지원이에요.</p>
+          <section class="sup-area" data-area="sido" data-codes="" aria-labelledby="sido">
+            <h2 id="sido">시·도 전체 <span class="sup-count">{nSido}건</span></h2>
+            <p class="meta">{name} 전체에 걸치는 지원이에요.</p>
             {groups.sido.map((it) => <SupportCard item={it} />)}
           </section>
         )}
         {groups.areas.map((a) => (
-          <section class="sup-area" id={a.id} data-area={a.id} aria-labelledby={`${a.id}-h`}>
-            <h2 id={`${a.id}-h`}>{a.label} <span class="sup-count">{a.items.length}건</span></h2>
+          <section class="sup-area" data-area={a.id} data-codes={a.codes.join(" ")} aria-labelledby={a.id}>
+            <h2 id={a.id}>{a.label} <span class="sup-count">{a.items.length}건</span></h2>
             {a.note && <p class="meta">{a.note}</p>}
             {a.items.map((it) => <SupportCard item={it} />)}
           </section>
@@ -164,6 +164,8 @@ const others = SIDO.filter((s) => idx.sido[s.code] && s.code !== code);
   }
   .sup-area {
     margin-top: var(--s-5);
+  }
+  .sup-area h2 {
     scroll-margin-top: var(--s-5);
   }
   .sup-area[hidden],

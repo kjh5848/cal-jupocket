@@ -132,13 +132,16 @@ export interface SidoFacts {
   brokerage: number;
 }
 
+/** 이름의 "월세" — "전월세"(전세·월세를 함께 부르는 말)는 월세 지원으로 세지 않는다 */
+export const T_WOLSE_NAME = /(?<!전)월세/;
+
 /** 이름에 든 말로 센다(이름에 없으면 세지 않는다 — 내용을 짐작해 채우지 않는다) */
 export function factsOf(items: Pick<SupportItem, "name">[]): SidoFacts {
   const has = (re: RegExp) => items.filter((i) => re.test(i.name)).length;
   return {
     total: items.length,
-    wolse: has(/월세/),
-    youthWolse: items.filter((i) => /월세/.test(i.name) && /청년/.test(i.name)).length,
+    wolse: has(T_WOLSE_NAME),
+    youthWolse: items.filter((i) => T_WOLSE_NAME.test(i.name) && /청년/.test(i.name)).length,
     move: has(/이사비/),
     jeon: has(/전입/),
     brokerage: has(/중개보수/),
@@ -183,10 +186,17 @@ export function matchesKind(kind: string, dataKinds: string, dataMove: string): 
   return dataKinds.split(/\s+/).includes(kind);
 }
 
-/** 고른 지역(#id)에서 보여 줄 묶음 id 들 — 시군구를 고르면 그 묶음과 시·도 전체, "시·도 전체"면 그것만, 빈 값이면 전부(null) */
-export function areaScope(area: string): string[] | null {
-  if (!area) return null;
-  return area === "sido" ? ["sido"] : [area, "sido"];
+/**
+ * 고른 지역(area, 묶음 id)에서 이 묶음(sec)을 보여 줄지.
+ *  - 지역을 안 골랐으면(빈 값) 전부, 시·도 전체 묶음은 시군구를 골라도 늘 함께.
+ *  - "시·도 전체"를 골랐으면 그것만.
+ *  - 시군구(또는 시 단위 묶음)를 골랐으면 그 묶음과, 같은 시군구 코드에 걸치는 다른 묶음(예: 구 하나를 골랐을 때 그 구가 속한 시 단위 지원)까지.
+ */
+export function showSection(area: string, areaCodes: string[], sec: { id: string; codes: string[] }): boolean {
+  if (!area) return true;
+  if (sec.id === "sido" || sec.id === area) return true;
+  if (area === "sido") return false;
+  return sec.codes.some((c) => areaCodes.includes(c));
 }
 
 /** 주소의 #조각이 이 쪽의 묶음 id 모양인가(sido · sgg-코드5자리 · city-코드5자리) */

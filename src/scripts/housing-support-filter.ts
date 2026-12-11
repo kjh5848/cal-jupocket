@@ -3,7 +3,7 @@
  * 목록은 이미 HTML 에 전부 들어 있고(스크립트가 없어도 다 보인다), 여기서는 종류 버튼·시군구 select·주소 복사만 붙인다.
  * 시군구를 고르면 주소의 # 이 그 묶음 id 로 바뀐다(공유용). 입력·선택은 서버로 보내지 않는다.
  */
-import { areaScope, isAreaHash, matchesKind } from "../lib/housing-support-pages";
+import { isAreaHash, matchesKind, showSection } from "../lib/housing-support-pages";
 
 const root = document.querySelector<HTMLElement>(".sup-root");
 const controls = document.getElementById("sup-controls");
@@ -21,10 +21,11 @@ if (root && controls) {
   if (kindNote) kindNote.hidden = false;
 
   const apply = () => {
-    const scope = areaScope(select.value);
+    const area = select.value;
+    const areaCodes = (sections.find((s) => s.dataset.area === area)?.dataset.codes ?? "").split(" ").filter(Boolean);
     let shown = 0;
     for (const sec of sections) {
-      const inScope = scope === null || scope.includes(sec.dataset.area ?? "");
+      const inScope = showSection(area, areaCodes, { id: sec.dataset.area ?? "", codes: (sec.dataset.codes ?? "").split(" ").filter(Boolean) });
       let visible = 0;
       for (const card of Array.from(sec.querySelectorAll<HTMLElement>(".sup-card"))) {
         const ok = inScope && matchesKind(kind, card.dataset.kinds ?? "", card.dataset.move ?? "0");

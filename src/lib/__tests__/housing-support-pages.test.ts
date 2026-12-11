@@ -116,9 +116,14 @@ describe("제목·설명", () => {
       else expect(names).not.toContain("전입");
       if (w.includes("중개보수")) expect(names).toContain("중개보수");
       else expect(names).not.toContain("중개보수");
-      if (w.some((x) => x.includes("월세"))) expect(names).toContain("월세");
-      else expect(names).not.toContain("월세");
+      const hasWolse = file(code).items.some((i) => T_WOLSE_NAME.test(i.name));
+      expect(w.some((x) => x.includes("월세")), code).toBe(hasWolse);
     }
+  });
+  it("전월세 지원은 월세 지원으로 세지 않는다 — 제목이 '월세'라고 하지 않는다", () => {
+    expect(T_WOLSE_NAME.test("청년 월세 지원")).toBe(true);
+    expect(T_WOLSE_NAME.test("청년 주택 임차보증금(전월세) 대출이자 지원")).toBe(false);
+    expect(sidoTitle("대구", factsOf([{ name: "청년 주택 임차보증금(전월세) 대출이자 지원" }, { name: "이사비 지원" }]))).toBe("대구 주거 지원 찾기 — 이사비 지원 2건, 신청 기한과 신청처");
   });
   it("해당 낱말이 하나도 없으면 '주거 지원'으로 쓴다", () => {
     expect(sidoTitle("세종", factsOf([{ name: "전세 이자 지원" }]))).toBe("세종 주거 지원 찾기 — 주거 지원 1건, 신청 기한과 신청처");
@@ -144,7 +149,7 @@ describe("제목·설명", () => {
   });
 });
 
-import { matchesKind, areaScope, isAreaHash } from "../housing-support-pages";
+import { matchesKind, showSection, isAreaHash, T_WOLSE_NAME } from "../housing-support-pages";
 
 describe("화면 거르기 규칙", () => {
   it("종류 — 월세는 월세 표지·이사전입은 data-move", () => {
@@ -155,10 +160,17 @@ describe("화면 거르기 규칙", () => {
     expect(matchesKind("move", "wolse", "1")).toBe(true);
     expect(matchesKind("move", "jeonse wolse buy", "0")).toBe(false);
   });
-  it("지역 — 시군구를 고르면 시·도 전체도 함께", () => {
-    expect(areaScope("")).toBeNull();
-    expect(areaScope("sido")).toEqual(["sido"]);
-    expect(areaScope("sgg-41117")).toEqual(["sgg-41117", "sido"]);
+  it("지역 — 시군구를 고르면 그 묶음과 시·도 전체, 같은 코드에 걸치는 시 단위 묶음도 함께", () => {
+    const sido = { id: "sido", codes: [] };
+    const gu = { id: "sgg-41117", codes: ["41117"] };
+    const city = { id: "city-41111", codes: ["41111", "41113", "41115", "41117"] };
+    const other = { id: "sgg-41480", codes: ["41480"] };
+    expect([sido, gu, city, other].map((s) => showSection("", [], s))).toEqual([true, true, true, true]);
+    expect([sido, gu, city, other].map((s) => showSection("sido", [], s))).toEqual([true, false, false, false]);
+    // 구 하나를 고르면: 그 구 + 그 구가 속한 시 단위 지원 + 시·도 전체, 다른 시군구는 숨김
+    expect([sido, gu, city, other].map((s) => showSection("sgg-41117", ["41117"], s))).toEqual([true, true, true, false]);
+    // 시 단위 묶음을 고르면 그 안의 구 묶음도 함께
+    expect([sido, gu, city, other].map((s) => showSection("city-41111", city.codes, s))).toEqual([true, true, true, false]);
   });
   it("주소 조각이 묶음 id 모양인지", () => {
     expect(isAreaHash("#sgg-41117")).toBe(true);
