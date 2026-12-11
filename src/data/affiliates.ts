@@ -21,7 +21,7 @@
  * 다음 빌드 전까지는 상자가 남을 수 있다 — 그래서 테스트가 14일 앞서 알린다.
  */
 
-export type AffiliateNetwork = "dbdbdeep" | "adlix" | "dbsense" | "linkprice";
+export type AffiliateNetwork = "dbdbdeep" | "adlix" | "dbsense" | "linkprice" | "tenping";
 /** car-lease 는 자동차 리스·렌트만 — 타이어 렌탈은 주제 무관이라 넣지 않는다. */
 export type AffiliateCategory = "moving" | "legal" | "cleaning" | "startup" | "car-lease" | "travel";
 
@@ -141,14 +141,21 @@ export const affiliates: Affiliate[] = [
   },
   {
     id: "cleaning-movein",
-    network: "dbsense",
-    advertiser: "(미정) 입주청소",
+    network: "tenping",
+    // 텐핑 '서경석의 이사방 청소서비스'(CampaignID 2024071216400001). 홍보 지침 화면 2026-12-11 확인:
+    // 소문 배너를 "블로그나 웹사이트에" 붙이는 방법을 안내하고 웹사이트 게시 금지 조항 없음. 단가 8,000원, 그날 잔여 18건.
+    // 금지: 경쟁사 브랜드명, 직원 사칭, 메타 채널, 원룸·용달·오피스텔 키워드, 네이버 파워링크·파워콘텐츠, 보상형 광고 서비스.
+    // 이사할 때 하는 청소만 해당(일반 청소 아님) — 이사·입주청소 쪽에만 붙인다. 이사일 60일 이후·미정은 무효.
+    advertiser: "서경석의 이사방 청소서비스",
     category: "cleaning",
-    url: "",
-    issuedOn: "",
-    active: false,
+    url: "https://iryan.kr/t8hg8ttln8",
+    issuedOn: "2026-12-06",
+    active: true,
     title: "입주청소 견적 받아 보기",
-    blurb: "평수와 날짜를 적으면 입주청소 업체 견적을 받아 볼 수 있습니다.",
+    blurb: "이사 날짜와 평수를 적으면 이사할 때 하는 청소 견적을 받아 볼 수 있습니다.",
+    cta: "견적 신청하러 가기",
+    notice:
+      "신청하면 적은 이름·연락처가 청소업체에 전달되고, 업체에서 전화나 문자가 옵니다. 이 링크로 신청이 접수되면 JU포켓이 광고비를 받습니다.",
   },
   {
     id: "startup-consult",
