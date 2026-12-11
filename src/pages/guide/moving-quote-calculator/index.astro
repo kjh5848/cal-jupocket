@@ -1,0 +1,231 @@
+---
+/**
+ * "포장이사 비용 견적 계산기" — 이사 시리즈.
+ * 1) 견적 조건표 만들기 2) 받은 견적 비교 3) 표준약관 계약금·취소 배상. 이사 비용 시세는 공공 출처 금액이 없어 넣지 않는다.
+ * 계산: src/lib/moving-quote.ts — 이사화물 표준약관 제6조·제9조(rates: moving-terms-2026.json).
+ */
+import GuideLayout from "../../../layouts/GuideLayout.astro";
+import AnswerBox from "../../../components/AnswerBox.astro";
+import AdSlot from "../../../components/AdSlot.astro";
+import AffiliateBox from "../../../components/AffiliateBox.astro";
+import r from "../../../rates/moving-terms-2026.json";
+import { movingQuote, MOVE_TYPES, BIG_ITEMS, DISTANCES, SERVICE_ITEMS } from "../../../lib/moving-quote";
+import { won } from "../../../lib/won";
+
+const ex = movingQuote({ quote: 1_000_000 });
+const rowOf = (k: string) => ex.rows.find((o) => o.key === k)!;
+const mult = (m: number | null) => (m === null ? "조항 없음" : m === 1 ? "계약금" : `계약금의 ${m}배액`);
+const SLOTS = [0, 1, 2];
+
+// 제목·설명은 RSS·사이트맵 메타가 문자열로 읽는다(guide-meta.ts). 숫자는 moving-quote.test.ts 가 rates 와 대조한다.
+const title = "포장이사 비용 견적 계산기 — 조건표를 만들어 같은 조건으로 견적을 받고, 받은 견적을 항목별로 비교합니다";
+const description =
+  "포장이사 비용 견적 계산기는 이사 종류·집 크기·층수·날짜를 고르면 업체에 그대로 보낼 견적 조건표를 만들고, 받은 견적의 금액 차이와 포함 항목을 비교하며, 이사화물 표준약관의 기준 계약금(10%)과 취소할 때 오가는 돈을 계산합니다. 이사 비용 시세는 알려 주지 않습니다.";
+
+const ANSWER = `이사 종류·집 크기·층수·엘리베이터·날짜를 고르면 업체에 그대로 보낼 견적 조건표가 만들어지고, 받은 견적 2~3개는 금액 차이와 포함 항목을 나란히 비교할 수 있습니다. 계약금은 표준약관 기준으로 견적 금액의 10%이고, 예를 들어 견적 ${won(1_000_000)}이면 ${won(ex.standardDeposit)}입니다. 이 계산기는 이사 비용 시세를 알려 주지 않으며, 표준약관은 권고사항이라 계약서의 내용이 우선합니다.`;
+
+const QA = [
+  { q: "이사 비용 시세는 왜 없나요?", a: "공공기관이 평형·거리별 이사 비용을 조사해 낸 금액을 찾지 못해서 넣지 않았습니다. 출처 없는 금액을 시세처럼 보여 주지 않으려는 것입니다. 대신 같은 조건표로 여러 업체에 견적을 받아 직접 비교할 수 있게 했고, 어느 견적이 낫다는 판단은 하지 않습니다." },
+  { q: "이사 계약금은 얼마가 기준인가요?", a: `이사화물 표준약관 제6조는 사업자가 운임 등 합계액의 ${r.depositRate * 100}%에 해당하는 계약금을 청구할 수 있다고 정합니다. 견적 ${won(1_000_000)}이면 ${won(ex.standardDeposit)}입니다. 낸 계약금이 이보다 많으면 계산기가 표준약관 기준보다 얼마 많은지 알려 줍니다. 다만 표준약관은 권고사항이라 당사자 간 계약이 우선하므로, 계약서의 계약금 조건을 먼저 확인하세요.` },
+  { q: "이사를 취소하면 얼마를 무나요?", a: `표준약관 제9조 ①은 고객 책임 사유로 계약을 해제할 때 인수일 1일 전까지 알리면 계약금, 인수일 당일에 알리면 계약금의 배액을 정합니다. 이미 낸 계약금이 있으면 그 금액을 공제할 수 있습니다. 반대로 업체 책임으로 해제하면 제9조 ②에 따라 인수일 2일 전까지 알릴 때 계약금의 ${r.businessCancel.twoDaysBefore}배액, 1일 전까지 ${r.businessCancel.oneDayBefore}배액, 당일 ${r.businessCancel.sameDay}배액, 당일에도 알리지 않으면 ${r.businessCancel.noNotice}배액입니다. 고객 쪽에는 당일에도 알리지 않은 경우의 조항이 따로 없어 '조항 없음'으로 표시합니다.` },
+];
+---
+
+<GuideLayout title={title} description={description} updated={r.verifiedOn} faq={QA}>
+  <h1>{title}</h1>
+  <AnswerBox text={ANSWER} />
+
+  <section class="calc-card" aria-labelledby="ct-h">
+    <h2 id="ct-h">1. 이사 견적 조건표 만들기</h2>
+    <p class="meta">고르는 대로 업체에 그대로 보낼 수 있는 조건 정리 글이 만들어집니다. 같은 조건으로 여러 업체에 물어야 견적을 맞춰 볼 수 있습니다. 입력한 값은 서버로 보내지 않고 이 브라우저 안에서만 씁니다.</p>
+    <div class="calc-input-wrap">
+      <label for="ct-type">이사 종류</label>
+      <select id="ct-type">
+        {MOVE_TYPES.map((t) => <option value={t.id} selected={t.id === "full"}>{t.label}</option>)}
+      </select>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="ct-pyeong">집 크기</label>
+      <input type="number" inputmode="numeric" min="1" max="200" step="1" id="ct-pyeong" value="24" />
+      <span class="unit">평</span>
+    </div>
+    <fieldset class="mq-fs">
+      <legend>큰 짐</legend>
+      {BIG_ITEMS.map((b) => <label class="mq-check"><input type="checkbox" name="ct-big" value={b.id} />{b.label}</label>)}
+      <div class="calc-input-wrap">
+        <label for="ct-big-other">기타 큰 짐(직접 입력)</label>
+        <input type="text" id="ct-big-other" maxlength="60" />
+      </div>
+    </fieldset>
+    <fieldset class="mq-fs">
+      <legend>출발지</legend>
+      <div class="calc-input-wrap">
+        <label for="ct-from-floor">층수</label>
+        <input type="number" inputmode="numeric" min="-5" max="100" id="ct-from-floor" />
+        <span class="unit">층</span>
+      </div>
+      <div class="calc-input-wrap">
+        <label for="ct-from-elev">엘리베이터</label>
+        <select id="ct-from-elev"><option value="">모름·선택 안 함</option><option value="yes">있음</option><option value="no">없음</option></select>
+      </div>
+      <label class="mq-check"><input type="checkbox" id="ct-from-ladder" />사다리차 필요</label>
+    </fieldset>
+    <fieldset class="mq-fs">
+      <legend>도착지</legend>
+      <div class="calc-input-wrap">
+        <label for="ct-to-floor">층수</label>
+        <input type="number" inputmode="numeric" min="-5" max="100" id="ct-to-floor" />
+        <span class="unit">층</span>
+      </div>
+      <div class="calc-input-wrap">
+        <label for="ct-to-elev">엘리베이터</label>
+        <select id="ct-to-elev"><option value="">모름·선택 안 함</option><option value="yes">있음</option><option value="no">없음</option></select>
+      </div>
+      <label class="mq-check"><input type="checkbox" id="ct-to-ladder" />사다리차 필요</label>
+    </fieldset>
+    <div class="calc-input-wrap">
+      <label for="ct-distance">이동 거리</label>
+      <select id="ct-distance">
+        {DISTANCES.map((d) => <option value={d.id}>{d.label}</option>)}
+      </select>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="ct-distance-note">출발·도착 지역 직접 적기(선택)</label>
+      <input type="text" id="ct-distance-note" maxlength="80" />
+    </div>
+    <div class="calc-input-wrap">
+      <label for="ct-date">이사 날짜</label>
+      <input type="date" id="ct-date" />
+    </div>
+    <p class="meta" id="ct-date-info" aria-live="polite">날짜를 고르면 요일, 주말 여부, 손없는날 여부가 나옵니다. 손없는날 기준은 <a href="/guide/moving-lucky-day/">손없는날</a>에 있습니다.</p>
+    <fieldset class="mq-fs">
+      <legend>추가 작업</legend>
+      {SERVICE_ITEMS.filter((s) => s.extraWork).map((s) => <label class="mq-check"><input type="checkbox" name="ct-extra" value={s.id} />{s.label}</label>)}
+    </fieldset>
+    <div class="calc-input-wrap">
+      <label for="ct-out">업체에 보낼 조건 정리</label>
+      <textarea id="ct-out" rows="18" readonly aria-live="polite"></textarea>
+    </div>
+    <button type="button" id="ct-copy" class="mq-btn">정리본 복사</button>
+    <p class="meta" id="ct-copy-msg" role="status"></p>
+  </section>
+
+  <AffiliateBox id="moving-quote" placement="tool_result" afterInput />
+
+  <section class="calc-card" aria-labelledby="cq-h">
+    <h2 id="cq-h">2. 받은 견적 비교</h2>
+    <p class="meta">견적 금액과 견적서에 포함이라고 적힌 항목만 체크하세요. 포함되지 않은 항목의 값은 추정해 더하지 않고, 어느 견적이 낫다는 판단도 하지 않습니다. 금액을 넣은 견적만 비교합니다.</p>
+    {SLOTS.map((i) => (
+      <fieldset class="mq-fs">
+        <legend>견적 {"ABC"[i]}</legend>
+        <div class="calc-input-wrap">
+          <label for={`cq-name-${i}`}>업체 이름(선택, 비우면 견적 {"ABC"[i]})</label>
+          <input type="text" id={`cq-name-${i}`} maxlength="30" />
+        </div>
+        <div class="calc-input-wrap">
+          <label for={`cq-amount-${i}`}>견적 금액</label>
+          <input type="text" inputmode="numeric" id={`cq-amount-${i}`} data-won />
+          <span class="unit">원</span>
+        </div>
+        <div class="mq-checks">
+          {SERVICE_ITEMS.map((s) => <label class="mq-check"><input type="checkbox" name={`cq-inc-${i}`} value={s.id} />{s.label} 포함</label>)}
+        </div>
+      </fieldset>
+    ))}
+    <div id="cq-result" aria-live="polite" aria-atomic="true"></div>
+  </section>
+
+  <section class="calc-card" data-two aria-labelledby="mq-h">
+    <h2 id="mq-h">3. 계약금·취소할 때 오가는 돈</h2>
+    <p class="meta">이사화물 표준약관(공정거래위원회 표준약관 제10035호) 제6조·제9조 기준입니다. 표준약관은 권고사항이라 당사자 간 계약이 우선하니, 실제 계약서의 계약금·취소 조건과 다를 수 있습니다. 이사 비용 시세는 계산하지 않습니다.</p>
+    <div class="calc-input-wrap">
+      <label for="mq-quote">받은 견적 금액(운임 등 합계액)</label>
+      <input type="text" inputmode="numeric" id="mq-quote" value="1,000,000" data-won />
+      <span class="unit">원</span>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="mq-deposit">낸(요구받은) 계약금(비우면 견적의 10%)</label>
+      <input type="text" inputmode="numeric" id="mq-deposit" placeholder="비우면 10%" data-won />
+      <span class="unit">원</span>
+    </div>
+    <div class="calc-input-wrap">
+      <label for="mq-timing">취소를 알리는 시점(선택)</label>
+      <select id="mq-timing" data-seg>
+        <option value="">선택 안 함(아래 표만 보기)</option>
+        <option value="twoDaysBefore">인수일 2일 전까지</option>
+        <option value="oneDayBefore">인수일 1일 전까지</option>
+        <option value="sameDay" selected>인수일 당일</option>
+        <option value="noNotice">당일에도 통지 없음</option>
+      </select>
+    </div>
+    <div class="result-hero" aria-live="polite" aria-atomic="true" data-dock="mq-hero">
+      <p class="label">표준약관 기준 계약금(10%)</p>
+      <p class="big" id="mq-hero">{won(ex.standardDeposit)}</p>
+      <p class="meta" id="mq-note">견적 금액의 10% · 계약금을 비워 이 금액으로 계산</p>
+    </div>
+    <div class="stat-row" data-receipt>
+      <div class="stat-chip" data-group="계약금"><span class="label">받은 견적 금액</span><span class="value" id="mq-quote-out">{won(ex.quote)}</span></div>
+      <div class="stat-chip"><span class="label">표준약관 기준 계약금(10%)</span><span class="value" id="mq-std">{won(ex.standardDeposit)}</span></div>
+      <div class="stat-chip"><span class="label">배상 계산에 쓴 계약금</span><span class="value" id="mq-used">{won(ex.deposit)}</span></div>
+      <div class="stat-chip"><span class="label">입력한 계약금과 기준의 차이</span><span class="value" id="mq-diff">입력 안 함</span></div>
+      <div id="mq-pick" style="display: contents">
+        <div class="stat-chip" data-group="선택한 시점"><span class="label">내가 취소하면 무는 돈 — <span id="mq-pick-label">{rowOf("sameDay").label}</span></span><span class="value" id="mq-me">{won(rowOf("sameDay").customerPays!)}</span></div>
+        <div class="stat-chip"><span class="label">업체가 취소하면 받을 수 있는 돈(계약금 환급은 별도)</span><span class="value" id="mq-biz">{won(rowOf("sameDay").businessPays)}</span></div>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>취소를 알리는 시점</th><th>내가 취소하면 무는 돈</th><th>업체가 취소하면 받을 수 있는 돈</th></tr></thead>
+        <tbody id="mq-rows">
+          {ex.rows.map((o) => <tr><th scope="row">{o.label}</th><td>{o.customerPays === null ? "조항 없음" : `${won(o.customerPays)} (${mult(o.customerMultiple)})`}</td><td>{`${won(o.businessPays)} (${mult(o.businessMultiple)})`}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+    <p class="meta">고객이 이미 낸 계약금이 있으면 무는 돈에서 공제할 수 있습니다(제9조 ①). 업체 해제 때는 배상과 별도로 계약금을 돌려받습니다.</p>
+  </section>
+
+  <h2>{QA[0].q}</h2>
+  <p class="qa-lead">{QA[0].a}</p>
+  <p>이사 날짜를 고르는 방법은 <a href="/guide/moving-lucky-day/">손없는날</a>에, 이사 전후에 할 일은 <a href="/guide/moving-checklist/">이사 체크리스트</a>에 정리했습니다.</p>
+
+  <h2>{QA[1].q}</h2>
+  <p class="qa-lead">{QA[1].a}</p>
+  <p>이사 견적에는 운임 말고도 사다리차·포장 범위 같은 조건이 붙습니다. 포장 범위의 차이는 <a href="/guide/packing-vs-half-packing/">포장이사 반포장이사 차이</a>를 참고하세요.</p>
+
+  <AdSlot />
+
+  <h2>{QA[2].q}</h2>
+  <p class="qa-lead">{QA[2].a}</p>
+  <p>표준약관 제8조 ②·③은 사업자가 계약서에 적힌 운임을 넘겨 청구하지 못하고, 수고비 같은 어떤 명목의 금액도 더 청구하지 않는다고 정합니다. 다만 고객 책임 사유로 운임이 늘고 미리 알린 경우는 예외입니다.</p>
+
+  <h2>견적서에 적혀 있는지 볼 것</h2>
+  <p>표준약관 제3조 관련 견적서 기재 항목입니다. 받은 견적서에 아래 항목이 적혀 있는지 하나씩 확인해 보세요.</p>
+  <ul>
+    {r.quoteItems.map((i) => <li>{i}</li>)}
+  </ul>
+
+  <h2>관련 글</h2>
+  <ul>
+    <li><a href="/guide/moving-checklist/">이사 체크리스트 — 이사 전·이삿날·14일 안에 할 일</a></li>
+    <li><a href="/guide/moving-lucky-day/">손없는날 — 음력 9·10·19·20·29·30일</a></li>
+    <li><a href="/guide/move-in-report/">전입신고 확정일자 — 전입신고 14일, 확정일자는 기한 없음</a></li>
+    <li><a href="/guide/brokerage-fee-calculator/">중개보수 계산기</a></li>
+  </ul>
+
+  <h2>출처</h2>
+  <p>{r.verifiedOn} 확인. 소비자분쟁해결기준 별표 2 이사화물취급사업(공정거래위원회고시 제2025-14호)은 사업자 해제 배수가 같고 '계약금 환급 및'이 붙으며, 당일에도 통지하지 않은 경우는 '10배액 또는 실손해액'으로 적습니다. 지연 배상은 두 출처의 배수가 달라 이 계산기에 넣지 않았습니다.</p>
+  <ul>
+    {r.sources.map((s) => <li><a href={s.url} rel="noopener nofollow" target="_blank">{s.label}</a></li>)}
+  </ul>
+
+  <script src="../../../scripts/moving-quote.ts"></script>
+
+  <style is:global>
+    .mq-fs { border: 1px solid var(--field-border); border-radius: var(--r-sm); padding: 10px 12px; margin: 10px 0; }
+    .mq-fs legend { font-weight: 600; padding: 0 6px; }
+    .mq-check { display: inline-flex; align-items: center; gap: 6px; margin: 4px 14px 4px 0; }
+    #ct-out { width: 100%; font: inherit; line-height: 1.5; box-sizing: border-box; }
+    .mq-btn { padding: 10px 16px; border-radius: var(--r-sm); border: 1px solid currentColor; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+    #cq-result button { font: inherit; cursor: pointer; margin: 2px 6px 2px 0; }
+  </style>
+</GuideLayout>

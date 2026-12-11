@@ -394,6 +394,7 @@ export const hubEntries: HubEntry[] = [
   { no: 367, href: "/guide/newlywed-jeonse-loan/", label: "신혼부부 전세대출 조건·소득 예외", kind: "guide" },
   { no: 368, href: "/guide/beotimmok-apply-deadline/", label: "버팀목 대출 신청기간·서류·대환", kind: "guide" },
   { no: 369, href: "/guide/youth-wolse-loan/", label: "청년 월세 대출 — 보증부월세·주거안정", kind: "guide" },
+  { no: 370, href: "/guide/moving-quote-calculator/", label: "포장이사 비용 견적 계산기", kind: "calc" },
 ];
 
 /** 다음에 쓸 번호. 새 글을 추가할 때 이 값을 쓴다. */

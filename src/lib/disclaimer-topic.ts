@@ -9,7 +9,7 @@
  */
 import { clusters } from "../data/clusters";
 
-export type DisclaimerTopic = "tax" | "loan" | "finance" | "labor" | "retirement" | "general";
+export type DisclaimerTopic = "tax" | "loan" | "finance" | "labor" | "retirement" | "contract" | "general";
 
 const BY_CLUSTER: Record<string, DisclaimerTopic> = {
   income: "tax",
@@ -20,6 +20,9 @@ const BY_CLUSTER: Record<string, DisclaimerTopic> = {
   labor: "labor",
 };
 
+/** 세금 묶음에 들어 있지만 세금이 아니라 계약 조건을 다루는 글 */
+const CONTRACT_PATHS = new Set(["/guide/moving-quote-calculator/"]);
+
 /** money 묶음 안에서 대출·전세·보증을 다루는 글 */
 const LOAN_RE = /(jeonse|wolse|loan|beotimmok|didimdol|dsr|prepay|minus-account)/;
 
@@ -28,6 +31,7 @@ const clusterOf = (path: string): string | undefined =>
 
 export function disclaimerTopicFor(path: string): DisclaimerTopic {
   const p = path.endsWith("/") ? path : `${path}/`;
+  if (CONTRACT_PATHS.has(p)) return "contract";
   const id = clusterOf(p);
   if (!id) return "general";
   if (id === "money") return LOAN_RE.test(p) ? "loan" : "finance";
@@ -45,6 +49,8 @@ export const GUIDE_DISCLAIMER: Record<DisclaimerTopic, string> = {
     "이 글은 근로·사회보험 제도를 이해하기 쉽게 설명한 참고용 콘텐츠이며, 법률·노무 자문이 아닙니다. 실제 금액은 근로계약과 사업장 규정에 따라 달라집니다. 개별 사안은 고용노동부 고객상담센터(국번 없이 1350)나 공인노무사와 상담하시기 바랍니다.",
   retirement:
     "이 글은 연금·퇴직 제도를 이해하기 쉽게 설명한 참고용 콘텐츠이며, 법률·세무·금융 자문이 아닙니다. 실제 수령액과 세액은 국민연금공단·금융회사·국세청의 산정에서 확정되며, 개별 사안은 해당 기관이나 전문가와 상담하시기 바랍니다.",
+  contract:
+    "이 글은 이사화물 표준약관의 계약금·해제 조항을 이해하기 쉽게 설명한 참고용 콘텐츠이며, 법률 자문이 아닙니다. 표준약관은 권고사항이라 실제 계약서의 내용이 우선하며, 분쟁이 생기면 한국소비자원 등 상담기관이나 전문가에게 확인하시기 바랍니다.",
   general:
     "이 글은 제도와 계산 방식을 이해하기 쉽게 설명한 참고용 콘텐츠이며, 법률·세무·금융 자문이 아닙니다. 실제 금액과 자격은 해당 기관의 산정·심사에서 확정되므로, 개별 사안은 그 기관이나 전문가에게 확인하시기 바랍니다.",
 };
