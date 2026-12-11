@@ -88,3 +88,16 @@ export function buildCleaningText(i: CleaningInput): string {
   ];
   return lines.join("\n");
 }
+
+/** 견적 신청이 접수되는 날짜 범위 — 텐핑 청소 광고 지침(2026-12-11 확인): 이사 일정이 접수 기준 60일 이후이거나 미정이면 무효. */
+export const QUOTE_WINDOW_DAYS = 60;
+
+/** 희망 날짜(yyyy-mm-dd)가 오늘부터 60일 안(오늘 포함)인가. 비었거나 지난 날짜면 false. */
+export function withinQuoteWindow(date: string, today: Date = new Date()): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return false;
+  const d = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const t = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const diff = Math.round((d - t) / 86_400_000);
+  return diff >= 0 && diff <= QUOTE_WINDOW_DAYS;
+}

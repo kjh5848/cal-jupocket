@@ -3,7 +3,7 @@
  * 조건 정리본은 src/lib/cleaning-quote.ts, 견적 비교는 src/lib/moving-quote.ts compareQuotes() 가 한다.
  * 입력값은 서버로 보내지 않는다.
  */
-import { buildCleaningText, CLEAN_COMPARE_ITEMS, type CleaningInput, type CleanKind, type HouseState, type YesNo } from "../lib/cleaning-quote";
+import { buildCleaningText, withinQuoteWindow, CLEAN_COMPARE_ITEMS, type CleaningInput, type CleanKind, type HouseState, type YesNo } from "../lib/cleaning-quote";
 import { compareQuotes, dateInfo } from "../lib/moving-quote";
 import { formatWon, parseAmount, formatAmountInput } from "../lib/money";
 import { trackCalculatorUse } from "../lib/track";
@@ -35,6 +35,9 @@ function renderCondition() {
   const di = dateInfo(input.date);
   if (di) $("cc-date-info").textContent = `${di.weekday}요일, ${di.weekend ? "주말" : "평일"}입니다.`;
   $<HTMLTextAreaElement>("cc-out").value = buildCleaningText(input);
+  const ok = withinQuoteWindow(input.date);
+  $("cc-aff").hidden = !ok;
+  $("cc-aff-wait").hidden = ok;
   $("cc-copy-msg").textContent = "";
 }
 

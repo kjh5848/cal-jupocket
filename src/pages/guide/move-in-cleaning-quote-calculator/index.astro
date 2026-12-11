@@ -96,7 +96,11 @@ const QA = [
     <p class="meta" id="cc-copy-msg" role="status"></p>
   </section>
 
-  <AffiliateBox id="cleaning-movein" placement="tool_result" afterInput />
+  <!-- 견적 신청은 이사 날짜가 접수일 기준 60일 안으로 정해진 경우에만 접수된다(광고 지침). 날짜가 그 밖이거나 비었으면 상자 대신 안내를 보인다. -->
+  <div id="cc-aff" hidden>
+    <AffiliateBox id="cleaning-movein" placement="tool_result" afterInput />
+  </div>
+  <p class="meta" id="cc-aff-wait" role="status">견적 신청 안내는 희망 날짜가 오늘부터 60일 안일 때 나옵니다. 이 견적 신청은 이사 날짜가 60일 안으로 정해진 경우에 접수되기 때문입니다. 날짜가 정해지면 위 조건 정리를 복사해 두었다가 다시 오세요.</p>
 
   <section class="calc-card" aria-labelledby="cr-h">
     <h2 id="cr-h">2. 받은 견적 비교</h2>

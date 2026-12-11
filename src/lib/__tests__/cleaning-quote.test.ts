@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { buildCleaningText, CLEAN_COMPARE_ITEMS, CLEAN_SCOPE, KCA_EXTRA_FEE_SHARE, type CleaningInput } from "../cleaning-quote";
+import { buildCleaningText, withinQuoteWindow, QUOTE_WINDOW_DAYS, CLEAN_COMPARE_ITEMS, CLEAN_SCOPE, KCA_EXTRA_FEE_SHARE, type CleaningInput } from "../cleaning-quote";
 import { compareQuotes } from "../moving-quote";
 
 const base: CleaningInput = {
@@ -84,5 +84,17 @@ describe("쪽 소스", () => {
     expect(src.match(/<AffiliateBox/g)?.length).toBe(1);
     expect(src.indexOf("<AffiliateBox")).toBeGreaterThan(src.indexOf('id="cc-out"'));
     expect(src.indexOf("<AffiliateBox")).toBeLessThan(src.indexOf('id="cr-result"'));
+  });
+});
+
+describe("견적 신청 날짜 범위(60일)", () => {
+  const today = new Date(2026, 11, 11);
+  it("오늘·60일째는 안, 61일째·지난 날·빈 값은 밖", () => {
+    expect(QUOTE_WINDOW_DAYS).toBe(60);
+    expect(withinQuoteWindow("2026-12-11", today)).toBe(true);
+    expect(withinQuoteWindow("2027-02-09", today)).toBe(true);
+    expect(withinQuoteWindow("2027-02-10", today)).toBe(false);
+    expect(withinQuoteWindow("2026-12-10", today)).toBe(false);
+    expect(withinQuoteWindow("", today)).toBe(false);
   });
 });
