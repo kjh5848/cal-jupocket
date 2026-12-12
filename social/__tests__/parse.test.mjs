@@ -21,6 +21,7 @@ import {
   parseAt,
   isDue,
   findBodyLink,
+  closingFor,
 } from "../parse.mjs";
 
 describe("parsePost", () => {
@@ -287,5 +288,14 @@ describe("본문 링크 탐지 — 링크는 두 번째 스레드부터", () => 
     ]) {
       expect(findBodyLink(t), t).toBeNull();
     }
+  });
+});
+
+describe("closing: none — 질문으로 끝나는 글", () => {
+  it("ref 가 있어도 고정 마무리를 붙이지 않는다", () => {
+    expect(closingFor("133-x.md", { ref: "/support/housing/", closing: "none" })).toBeNull();
+  });
+  it("적지 않으면 전처럼 붙는다", () => {
+    expect(closingFor("133-x.md", { ref: "/support/housing/", closing: "share_b" })?.key).toBe("share_b");
   });
 });

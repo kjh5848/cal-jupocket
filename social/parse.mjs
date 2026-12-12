@@ -177,6 +177,8 @@ export function closingFor(file, meta) {
   if (no === null) return null;
   const n = Number(no);
   if (!Number.isFinite(n)) return null;
+  // `closing: none` — 본문이 질문으로 끝나는 글(2026-12-12 새 형식)은 고정 마무리를 붙이지 않는다.
+  if (String(meta.closing ?? "").trim().toLowerCase() === "none") return null;
   const chosen = meta.closing ? [...CLOSINGS, ...EXTRA_CLOSINGS].find((c) => c.key === meta.closing) : null;
   const pick = chosen ?? CLOSINGS[n % CLOSINGS.length];
   const fiction = String(meta.fiction ?? "").toLowerCase() === "true";
