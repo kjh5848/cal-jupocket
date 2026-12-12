@@ -150,7 +150,7 @@ export function lockSvg(spec) {
     const h = 64 + tl.length * tS * 1.3 + bl.length * bS * 1.36 + 34;
     el.push(`<rect x="${X}" y="${y}" width="${BW}" height="${h}" rx="34" fill="#ffffff" fill-opacity="${main ? 0.96 : 0.82}"/>`);
     el.push(appIcon(X + IP, y + 34, 34));
-    el.push(T(X + IP + 92, y + 58, 26, 700, "#475569", "JU포켓 지원 알림"));
+    el.push(T(X + IP + 92, y + 58, 26, 700, "#475569", spec.channel ?? "JU포켓 지원 알림"));
     el.push(T(X + BW - IP, y + 58, 26, 500, "#64748b", n.when ?? "지금", 'text-anchor="end"'));
     let ty = y + 64 + tS * 1.12;
     tl.forEach((l) => { el.push(T(X + IP + 92, ty, tS, 800, C.ink, l, 'letter-spacing="-0.8"')); ty += tS * 1.3; });
@@ -166,7 +166,7 @@ export function lockSvg(spec) {
   ${T(W / 2, 345, 200, 700, "#ffffff", spec.clock ?? "12:00", 'text-anchor="middle" letter-spacing="-6"')}
   ${el.join("\n  ")}
   ${spec.source ? T(W / 2, H - 92, 24, 500, "#cbd5e1", spec.source, 'text-anchor="middle"') : ""}
-  ${T(W / 2, H - 52, 24, 600, "#e2e8f0", FOOT, 'text-anchor="middle"')}
+  ${T(W / 2, H - 52, 24, 600, "#e2e8f0", spec.foot ?? FOOT, 'text-anchor="middle"')}
 </svg>`;
 }
 
