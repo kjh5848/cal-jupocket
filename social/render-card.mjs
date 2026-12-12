@@ -111,7 +111,7 @@ export function chatSvg(spec) {
   <rect width="${W}" height="${H}" fill="#e3e9f2"/>
   <rect width="${W}" height="132" fill="#ffffff"/>
   <path d="M70 46 L48 68 L70 90" fill="none" stroke="${C.ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  ${T(110, 80, 38, 800, C.ink, "JU포켓 지원 알림")}
+  ${T(110, 80, 38, 800, C.ink, spec.channel ?? "JU포켓 지원 알림")}
   <circle cx="${W - 150}" cy="66" r="5" fill="${C.sub}"/><circle cx="${W - 128}" cy="66" r="5" fill="${C.sub}"/><circle cx="${W - 106}" cy="66" r="5" fill="${C.sub}"/>
   <rect x="${W / 2 - 190}" y="160" width="380" height="50" rx="25" fill="#cfd8e6"/>
   ${T(W / 2, 195, 26, 600, "#3f4b5f", spec.date ?? "", 'text-anchor="middle"')}
@@ -126,7 +126,7 @@ export function chatSvg(spec) {
   </g>
   ${T(BX + BW, BY + BH + 44, 24, 500, "#5b6679", time, 'text-anchor="end"')}
   ${spec.source ? T(W / 2, H - 92, 24, 500, "#5b6679", spec.source, 'text-anchor="middle"') : ""}
-  ${T(W / 2, H - 52, 24, 600, "#3f4b5f", "JU포켓이 만든 안내 이미지입니다 · 신청 전 공고 원문을 확인하세요", 'text-anchor="middle"')}
+  ${T(W / 2, H - 52, 24, 600, "#3f4b5f", spec.foot ?? "JU포켓이 만든 안내 이미지입니다 · 신청 전 공고 원문을 확인하세요", 'text-anchor="middle"')}
 </svg>`;
 }
 
