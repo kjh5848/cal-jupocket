@@ -122,6 +122,18 @@ describe("실제 큐 파일", () => {
     if (out) expect(findBodyLink(out)).toBeNull();
   });
 
+  // 2026-12-14 사용자 정정: "프로필 링크에서 ○○번 글 확인해". 번호는 /link 번호표(src/data/linkhub.ts)의 고정 번호다.
+  const hubSrc = readFileSync(join(dir, "..", "..", "src", "data", "linkhub.ts"), "utf8");
+  const hubNos = new Set([...hubSrc.matchAll(/\{\s*no:\s*(\d+),\s*href:/g)].map((m) => m[1]));
+
+  it.each(noLink)("%s — 안내한 번호가 /link 번호표에 있고 본문이 그 번호를 말한다", (file) => {
+    const { meta, text } = parsePost(readFileSync(join(dir, file), "utf8"));
+    const no = String(meta.hub_no ?? "").trim();
+    expect(no).toMatch(/^\d+$/);
+    expect(hubNos.has(no)).toBe(true);
+    expect(text).toContain(`프로필 링크에서 ${no}번`);
+  });
+
   it("답글이 있는 글은 전부 ref 를 갖는다", () => {
     const missing = withReply.filter(
       (f) => !parsePost(readFileSync(join(dir, f), "utf8")).meta.ref,
