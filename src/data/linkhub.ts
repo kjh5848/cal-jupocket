@@ -428,7 +428,7 @@ const inCluster = (prefixes: string[]) =>
     (e) => e.kind === "guide" && prefixes.some((p) => e.href.startsWith(p)),
   );
 
-export const hubGroups: HubGroup[] = [
+const baseGroups: HubGroup[] = [
   { label: "계산기", cluster: null, entries: calcEntries },
   /*
    * 허브 글은 한 클러스터에 속하지 않는다 — 열두 달을 다 덮으니 어느
@@ -622,4 +622,23 @@ export const hubGroups: HubGroup[] = [
             "/guide/daily-worker-insurance-calculator",
           ]),
   },
+];
+
+/**
+ * 맨 위 묶음 — 스레드 글이 "프로필 링크에서 ○○번 글 확인해"로 가리키는 항목(2026-12-14).
+ * 374개 중 62번째에 있으면 번호를 찾다 나간다. 번호(no)는 그대로 두고 화면 순서만 앞으로 뺀다.
+ * 여기 넣은 항목은 아래 원래 묶음에서 빠진다 — 한 항목은 한 묶음에만 있어야 한다(linkhub.test.ts).
+ */
+export const TOP_NOS = [372, 370, 371, 357, 358, 356, 359];
+
+/** 허브 맨 위 "번호로 바로 가기"에 띄우는 번호. 최근 스레드 글이 안내한 것. */
+export const QUICK_NOS = [372, 370, 371];
+
+const topEntries = TOP_NOS.map((no) => entryByNo(no)).filter((e): e is HubEntry => Boolean(e));
+
+export const hubGroups: HubGroup[] = [
+  { label: "이사·주거 지원", cluster: null, entries: topEntries },
+  ...baseGroups
+    .map((g) => ({ ...g, entries: g.entries.filter((e) => !TOP_NOS.includes(e.no)) }))
+    .filter((g) => g.entries.length > 0),
 ];

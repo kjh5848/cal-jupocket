@@ -19,7 +19,7 @@ import ClarityHead from "../../components/ClarityHead.astro";
 import GtagHead from "../../components/GtagHead.astro";
 import TrackLinks from "../../components/TrackLinks.astro";
 import BrandPocket from "../../components/BrandPocket.astro";
-import { hubGroups } from "../../data/linkhub";
+import { hubGroups, QUICK_NOS, entryByNo } from "../../data/linkhub";
 import { clusterColor } from "../../data/clusters";
 import "../../styles/global.css";
 
@@ -28,6 +28,7 @@ const description =
   "3.3% 원천징수·부가세·국민연금 계산기와 세금 가이드 전체를 번호로 정리했습니다. 스레드에서 본 번호를 여기서 찾으세요.";
 
 const BRAND = "#0b5cad";
+const quick = QUICK_NOS.map((no) => entryByNo(no)).filter(Boolean);
 const dot = (id: string | null) =>
   id ? (clusterColor[id]?.mark ?? BRAND) : BRAND;
 ---
@@ -49,6 +50,27 @@ const dot = (id: string | null) =>
           세금 계산기와 가이드.<br />직장인·사장님·프리랜서 누구나.
         </p>
       </header>
+
+      {/* 스레드 글이 "프로필 링크에서 ○○번 글 확인해"로 보낸다(2026-12-14). 번호를 바로 찾게
+          맨 위에 둔다. 바로가기 칩은 .hub-no 를 달아 TrackLinks 가 hub_click 으로 센다. */}
+      <section class="hub-find" aria-label="번호로 바로 가기">
+        <form class="hub-find-form" id="hub-find">
+          <label for="hub-find-no">스레드에서 본 번호</label>
+          <input id="hub-find-no" type="number" inputmode="numeric" min="1" placeholder="예: 372" />
+          <button type="submit">찾기</button>
+        </form>
+        <p class="hub-find-msg" id="hub-find-msg" role="status"></p>
+        <ul class="hub-quick">
+          {quick.map((e) => (
+            <li>
+              <a href={e!.href}>
+                <span class="hub-no">{e!.no}</span>
+                <span class="hub-quick-label">{e!.label.split(" — ")[0]}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* 쇼츠·릴스가 "프로필 링크 맨 위"라고 가리키는 자리. 번호표(linkhub.ts)
           밖에 둔다 — 번호는 카드용이고, 이 칸은 영상이 위치로 찾게 한다. */}
@@ -78,7 +100,7 @@ const dot = (id: string | null) =>
             </p>
             <ul class="hub-list">
               {g.entries.map((e) => (
-                <li>
+                <li id={`n${e.no}`}>
                   <a href={e.href}>
                     <span class="hub-no">{e.no}</span>
                     <span class="hub-label">{e.label}</span>
@@ -96,6 +118,24 @@ const dot = (id: string | null) =>
       </p>
     </main>
       <TrackLinks />
+    <script is:inline>
+      (() => {
+        const form = document.getElementById("hub-find");
+        const input = document.getElementById("hub-find-no");
+        const msg = document.getElementById("hub-find-msg");
+        if (!form || !input || !msg) return;
+        form.addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          const no = String(input.value || "").trim();
+          const li = no ? document.getElementById("n" + no) : null;
+          if (!li) { msg.textContent = no ? no + "번 글이 없어요. 번호를 다시 확인해 주세요." : "번호를 넣어 주세요."; return; }
+          msg.textContent = "";
+          li.scrollIntoView({ behavior: "smooth", block: "center" });
+          li.classList.add("hub-hit");
+          setTimeout(() => li.classList.remove("hub-hit"), 2400);
+        });
+      })();
+    </script>
   </body>
 </html>
 
@@ -123,6 +163,79 @@ const dot = (id: string | null) =>
     font-size: 0.92rem;
     line-height: 1.6;
     color: var(--muted);
+  }
+
+  .hub-find {
+    margin-top: 1.6rem;
+  }
+  .hub-find-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .hub-find-form label {
+    flex: 0 0 auto;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .hub-find-form input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 0.8rem;
+    border-radius: var(--r-md);
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .hub-find-form button {
+    flex: 0 0 auto;
+    height: 44px;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: var(--r-md);
+    background: #0b5cad;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+  .hub-find-msg {
+    min-height: 1.1em;
+    margin: 0.35rem 0 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .hub-quick {
+    list-style: none;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .hub-quick a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  .hub-quick .hub-no {
+    min-width: auto;
+    color: #0b5cad;
+  }
+  .hub-list li.hub-hit a {
+    outline: 2px solid #0b5cad;
+    outline-offset: 2px;
   }
 
   .hub-ai {
