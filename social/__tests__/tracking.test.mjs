@@ -105,9 +105,22 @@ describe("resolveReply", () => {
 describe("실제 큐 파일", () => {
   const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "queue");
   const files = readdirSync(dir).filter((f) => f.endsWith(".md"));
+  // 2026-12-14 사용자 지시로 링크를 빼고 "프로필 링크에서 확인"으로 보내는 글(link_place: profile)은
+  // ref 를 일부러 비운다. 그 글은 아래 "링크 없는 글" 에서 따로 본다.
+  const profileOnly = (f) =>
+    String(parsePost(readFileSync(join(dir, f), "utf8")).meta.link_place ?? "").trim() === "profile";
   const withReply = files.filter(
-    (f) => parsePost(readFileSync(join(dir, f), "utf8")).meta.reply,
+    (f) => parsePost(readFileSync(join(dir, f), "utf8")).meta.reply && !profileOnly(f),
   );
+  const noLink = files.filter(profileOnly);
+
+  it.each(noLink)("%s — 링크 없는 글은 본문·답글 어디에도 주소가 없다", (file) => {
+    const { meta, text } = parsePost(readFileSync(join(dir, file), "utf8"));
+    expect(meta.ref).toBeFalsy();
+    expect(findBodyLink(text)).toBeNull();
+    const out = resolveReply(meta, { platform: "threads", file });
+    if (out) expect(findBodyLink(out)).toBeNull();
+  });
 
   it("답글이 있는 글은 전부 ref 를 갖는다", () => {
     const missing = withReply.filter(

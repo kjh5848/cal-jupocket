@@ -39,6 +39,10 @@ import {
  */
 function replyProblem(meta) {
   if (typeof meta?.reply !== "string") return null;
+  // 2026-12-14 사용자 지시: 스레드 글에 링크를 넣지 않고 "프로필 링크에서 확인"으로 보낸다.
+  // `link_place: profile` 글은 일부러 ref 를 비운 것이라 계측 누락으로 보지 않는다(유입은 GA4 리퍼러·프로필 utm 으로 본다).
+  // `link:` 는 링크 카드 주소 필드라(parse.mjs resolveLink) 따로 이름을 둔다.
+  if (String(meta.link_place ?? "").trim() === "profile") return null;
   if (!meta.ref) return "ref: 없음 — 유입 계측이 빠진다";
   // 링크는 자동으로 붙는다. 손으로 쓴 링크가 남아 있으면 두 번 붙는다.
   const left = meta.reply.match(/jupocket\.com[^\s]*/g);
