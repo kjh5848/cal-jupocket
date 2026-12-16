@@ -22,6 +22,9 @@ import {
   closingFor,
   withClosing,
   igPaused,
+  checkPost,
+  postDate,
+  dateState,
   IG_PAUSE_UNTIL,
   IG_PAUSE_REASON,
   textLength,
@@ -125,6 +128,13 @@ const rows = files.map((f) => {
   if (t) {
     state = "✓ 게시";
     when = String(t.at ?? "").slice(5, 16).replace("T", " ");
+  } else if (dateState(postDate(meta), now) === "past") {
+    // 지난 날짜 글은 몰아서 올리지 않는다 — 다음 예약 게시가 queue/_지연/ 으로 뺀다(2026-12-16).
+    state = "✖ 날짜지남";
+    when = String(postDate(meta));
+  } else if (dateState(postDate(meta), now) === "future") {
+    state = "  날짜대기";
+    when = String(postDate(meta));
   } else if (at === null) {
     state = "· 예약없음";
     when = "";
@@ -153,6 +163,8 @@ const rows = files.map((f) => {
     allowLink: String(meta.allow_body_link ?? "").toLowerCase() === "true",
     // 이미 나간 글은 고칠 수 없다. 경고해봤자 매일 보는 소음만 된다.
     reply: postedT.has(f) ? null : replyProblem(meta),
+    // 게시 때 실패할 글(답글 500자 초과 등). 걸리면 예약 게시가 queue/_실패/ 로 뺀다.
+    check: postedT.has(f) ? [] : checkPost(f, meta, text),
     ig: hasImages ? (postedI.has(f) ? "✓" : igPaused() ? "정지" : "대기") : "—",
   };
 });
@@ -160,7 +172,9 @@ const rows = files.map((f) => {
 console.log(`  ${pad("큐", 34)}${pad("예약", 7)}${pad("상태", 11)}${pad("", 12)}${pad("길이", 7)}인스타`);
 console.log("  " + "─".repeat(74));
 for (const r of rows) {
-  const warn = r.link && r.allowLink
+  const warn = r.check.length
+    ? `  ✖ 게시 실패 예정: ${r.check.join(" / ")}`
+    : r.link && r.allowLink
     ? `  ⚑ 본문링크 실험중: ${r.link}`
     : r.link
     ? `  ✖ 본문링크: ${r.link}`
@@ -177,7 +191,7 @@ for (const r of rows) {
 }
 
 // ── 요약 ────────────────────────────────────────────────────
-const pending = rows.filter((r) => r.state.includes("대기") || r.state.includes("지금"));
+const pending = rows.filter((r) => r.state.trim() === "대기" || r.state.includes("지금"));
 const tomorrow = rows.filter((r) => r.state.includes("내일"));
 const problems = rows.filter((r) => r.link && !r.allowLink);
 const experiments = rows.filter((r) => r.link && r.allowLink);
@@ -222,6 +236,28 @@ if (replyProblems.length) {
   console.log(
     `  ✖ 답글 계측에 문제가 있는 글 ${replyProblems.length}건 — social/README.md 의 "ref 와 유입 계측" 참고`,
   );
+}
+
+const failing = rows.filter((r) => r.check.length);
+if (failing.length) {
+  console.log(`  ✖ 게시하면 실패할 글 ${failing.length}건 — 고치지 않으면 예약 게시가 queue/_실패/ 로 뺍니다`);
+}
+const stale = rows.filter((r) => r.state.includes("날짜지남"));
+if (stale.length) console.log(`  ✖ 날짜가 지난 미게시 글 ${stale.length}건 — 몰아서 올리지 않고 queue/_지연/ 으로 뺍니다`);
+
+// ── 게시 실패 기록(최근 3일) — threads-post 가 social/post-failures.json 에 남긴다 ──
+{
+  const fails = read(join(HERE, "post-failures.json"), []);
+  const since = Date.now() - 3 * 24 * 60 * 60 * 1000;
+  const recentF = fails.filter((e) => Date.parse(e.at) >= since);
+  const count = (d) => (existsSync(join(QUEUE_DIR, d)) ? readdirSync(join(QUEUE_DIR, d)).filter((f) => f.endsWith(".md")).length : 0);
+  if (recentF.length) {
+    console.log(`\n  [실패] 최근 3일 게시 실패·지연 ${recentF.length}건`);
+    for (const e of recentF.slice(-8)) {
+      console.log(`    ${String(e.at).slice(5, 16).replace("T", " ")}  ${e.kind === "delayed" ? "지연" : "실패"}  ${e.file}  ${e.reason}${e.movedTo ? " → " + e.movedTo : ""}`);
+    }
+  }
+  if (count("_실패") || count("_지연")) console.log(`  queue/_실패/ ${count("_실패")}건 · queue/_지연/ ${count("_지연")}건 — 고쳐서 새 날짜로 큐에 다시 넣거나 그대로 둡니다`);
 }
 
 // ── 성과 ────────────────────────────────────────────────────

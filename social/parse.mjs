@@ -347,3 +347,62 @@ export function isDue(value, now = new Date(), graceMin = DUE_GRACE_MIN) {
   const mins = now.getHours() * 60 + now.getMinutes();
   return mins >= at && mins - at <= graceMin;
 }
+
+/**
+ * ── 게시 날짜·사전 검사 (2026-12-16) ───────────────────────────
+ *
+ * 12-14 145 의 답글이 503자로 늘어난 채 큐에 남아, --due 가 그 글만 네 번
+ * 거듭 시도하다 실패했다. 도구가 큐 맨 앞 글 하나만 보므로 뒤의 147~150 도
+ * 함께 묶였고, 12-16 에 밀린 다섯 편이 30분 간격으로 한꺼번에 나갔다.
+ * `on:` 이 "이 날부터" 라는 뜻이라 놓친 글이 다음 날 같은 시각에 다시
+ * 후보가 된 것이 몰아서 나간 원인이다.
+ *
+ * 그래서 두 가지를 바꾼다.
+ *  - `date:`(또는 기존 `on:`)는 **그 날 하루만** 올리는 날짜다. 지난 날짜의
+ *    미게시 글은 올리지 않고 `queue/_지연/` 으로 뺀다(threads-post --due --publish).
+ *  - 게시 전에 실패할 글은 `checkPost` 로 미리 잡는다. 걸리면 `queue/_실패/` 로
+ *    빼고 다음 글로 넘어간다. 한 글이 큐 전체를 막지 않게 한다.
+ */
+
+/** 게시 날짜. `date:` 를 먼저, 없으면 예전 `on:`. */
+export function postDate(meta) {
+  const v = meta?.date ?? meta?.on ?? null;
+  return v === null || v === undefined || v === "" ? null : String(v).trim();
+}
+
+/** 로컬 날짜 기준으로 게시 날짜가 오늘인지. none·invalid·past·today·future. */
+export function dateState(value, now = new Date()) {
+  if (value === null || value === undefined || value === "") return "none";
+  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return "invalid";
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (d < today) return "past";
+  if (d > today) return "future";
+  return "today";
+}
+
+/**
+ * 게시하면 실패할 글인지 미리 본다(네트워크 없이). 문제 문장 목록을 돌려준다.
+ * threads-post 의 게시 직전 검사와 같은 기준이다 — 거기서 실패하는 것은
+ * 여기서 먼저 걸려야 한다. 이미지 주소 404 는 네트워크가 필요해 게시 때 본다.
+ */
+export function checkPost(file, meta, body) {
+  const problems = [];
+  const text = withClosing(body, closingFor(file, meta));
+  if (!String(body ?? "").trim()) problems.push("본문이 비었습니다");
+  const images = resolveImages(meta);
+  if (resolveVideo(meta) && images.length) problems.push("video 와 images 를 같이 쓸 수 없습니다");
+  if (images.length > 20) problems.push(`캐러셀은 20장까지입니다(${images.length}장)`);
+  const stray = findBodyLink(text);
+  if (stray && String(meta?.allow_body_link ?? "").toLowerCase() !== "true")
+    problems.push(`본문에 링크가 있습니다: ${stray}`);
+  if (resolveLink(meta)) problems.push("link: 가 있습니다(본문 링크 카드)");
+  const len = textLength(text);
+  if (len > TEXT_HARD) problems.push(`본문 ${len}자 — 상한 ${TEXT_HARD}자 초과`);
+  const reply = resolveReply(meta, { platform: "threads", file });
+  if (reply && textLength(reply) > TEXT_HARD)
+    problems.push(`답글 ${textLength(reply)}자 — 상한 ${TEXT_HARD}자 초과`);
+  if (dateState(postDate(meta)) === "invalid") problems.push(`날짜 형식이 틀렸습니다: ${postDate(meta)}`);
+  return problems;
+}

@@ -28,7 +28,7 @@
  *
  * 문서: https://developers.facebook.com/docs/threads/posts
  */
-import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync, renameSync, appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { readEnv, updateEnv, requireEnv } from "./env.mjs";
@@ -45,6 +45,9 @@ import {
   onReached,
   findBodyLink,
   resolveReply,
+  checkPost,
+  postDate,
+  dateState,
   TEXT_WARN,
   TEXT_HARD,
 } from "./parse.mjs";
@@ -52,6 +55,8 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const QUEUE_DIR = join(HERE, "queue");
 const LEDGER = join(HERE, "posted.json");
+/** 게시 실패 기록. queue-status 와 정기 보고가 읽는다(2026-12-16). 로그 파일에만 남으면 아무도 모른다. */
+const FAILURES = join(HERE, "post-failures.json");
 
 const API = "https://graph.threads.net/v1.0";
 /** 문서 권장: 컨테이너 생성 후 게시까지 평균 30초 대기. */
@@ -333,14 +338,87 @@ if (replyMissing) {
  * 타임라인에 열 편이 연달아 붙어서 사람도 알고리즘도 반복으로 본다.
  * 30분마다 한 번씩 돌리면 예약한 시간대에 맞춰 저절로 벌어진다.
  */
+/** 실패·지연 기록을 남긴다. 다음 정기 보고가 [실패]로 드러낸다. */
+function recordFailure(entry) {
+  const list = existsSync(FAILURES) ? JSON.parse(readFileSync(FAILURES, "utf8")) : [];
+  list.push({ at: new Date().toISOString(), ...entry });
+  writeFileSync(FAILURES, JSON.stringify(list, null, 2) + "\n", "utf8");
+}
+
+/** 큐 글을 하위 폴더로 뺀다(삭제가 아니다). 드라이런이면 말만 한다. */
+function setAside(dir, f, reason) {
+  if (!doPublish) {
+    console.log(`· (드라이런) ${f} → queue/${dir}/ 로 뺄 글: ${reason}`);
+    return;
+  }
+  const to = join(QUEUE_DIR, dir);
+  mkdirSync(to, { recursive: true });
+  renameSync(join(QUEUE_DIR, f), join(to, f));
+  appendFileSync(join(to, "_사유.md"), `- ${new Date().toISOString()} ${f}: ${reason}\n`, "utf8");
+  recordFailure({ file: f, kind: dir === "_지연" ? "delayed" : "failed", reason, movedTo: `queue/${dir}/` });
+  console.log(`✖ ${f} → queue/${dir}/ — ${reason}`);
+}
+
+/*
+ * 예약 게시(--due --publish)에서 고른 글이 게시 전에 죽으면(이미지 404, API 거절 등)
+ * 그 사실을 실패 기록에 남긴다. 이미지·영상 확인에서 죽은 것은 글 탓이라 _실패/ 로 뺀다 —
+ * 그래야 다음 회차가 같은 글에 다시 걸리지 않는다. 토큰·네트워크 같은 글 밖의 실패는
+ * 글을 옮기지 않고 기록만 한다.
+ */
+let stage = "select";
+let lastError = "";
+if (dueOnly && doPublish) {
+  const origError = console.error;
+  console.error = (...args) => {
+    const msg = args.map(String).join(" ").trim();
+    if (msg) lastError = msg.replace(/^✖\s*/, "").slice(0, 300);
+    origError(...args);
+  };
+  process.on("uncaughtExceptionMonitor", (err) => {
+    lastError = String(err?.message ?? err).slice(0, 300);
+  });
+  process.on("exit", (code) => {
+    if (code === 0 || !file || stage === "published") return;
+    try {
+      if (stage === "assets" && existsSync(join(QUEUE_DIR, file))) {
+        setAside("_실패", file, lastError || "이미지·영상 확인 실패");
+      } else {
+        recordFailure({ file, kind: "failed", reason: lastError || `종료 코드 ${code}`, movedTo: null });
+      }
+    } catch {
+      // 기록 실패로 종료 코드를 바꾸지 않는다.
+    }
+  });
+}
+
 let file;
 if (pickFile) {
   file = pickFile;
 } else if (dueOnly) {
   const now = new Date();
-  file = queue.filter((f) => !posted.has(f) && onReached(onOf(f), now) && isDue(atOf(f), now))[0];
+  // 한 글이 큐 전체를 막지 않게: 날짜가 지난 글은 _지연/, 미리 실패할 글은 _실패/ 로 빼고 다음 후보를 본다.
+  // 옮기는 것은 실제 게시(--publish) 때만 한다. 드라이런은 무엇을 할지 말만 한다.
+  for (const f of queue) {
+    if (posted.has(f)) continue;
+    const { meta: m, text: b } = parsePost(readFileSync(join(QUEUE_DIR, f), "utf8"));
+    const ds = dateState(postDate(m), now);
+    if (ds === "past") {
+      setAside("_지연", f, `게시 날짜 ${postDate(m)} 가 지났습니다 — 몰아서 올리지 않고 뺍니다`);
+      continue;
+    }
+    if (ds === "future") continue;
+    if (ds === "none" && !onReached(m.on, now)) continue;
+    if (!isDue(m.at, now)) continue;
+    const problems = checkPost(f, m, b);
+    if (problems.length) {
+      setAside("_실패", f, problems.join(" / "));
+      continue;
+    }
+    file = f;
+    break;
+  }
   if (!file) {
-    const waiting = queue.filter((f) => !posted.has(f) && atOf(f));
+    const waiting = queue.filter((f) => !posted.has(f) && existsSync(join(QUEUE_DIR, f)) && atOf(f));
     console.log(
       waiting.length
         ? `\n아직 시각이 안 됐습니다. 대기 ${waiting.length}건 — 다음 ${waiting[0]} (at ${atOf(waiting[0])})\n`
@@ -464,7 +542,9 @@ if (images.length > CAROUSEL_MAX_ITEMS) {
 }
 
 if (video) {
+  stage = "assets";
   await assertVideo(video);
+  stage = "api";
   const c = await post(`${userId}/threads`, {
     media_type: "VIDEO",
     video_url: video,
@@ -481,7 +561,9 @@ if (video) {
   const c = await post(`${userId}/threads`, params);
   containerId = c.id;
 } else if (images.length === 1) {
+  stage = "assets";
   await assertImages(images);
+  stage = "api";
   const c = await post(`${userId}/threads`, {
     media_type: "IMAGE",
     image_url: images[0],
@@ -490,7 +572,9 @@ if (video) {
   });
   containerId = c.id;
 } else {
+  stage = "assets";
   await assertImages(images);
+  stage = "api";
   const children = [];
   for (const [i, url] of images.entries()) {
     const item = await post(`${userId}/threads`, {
@@ -528,6 +612,7 @@ if (!doPublish) {
     creation_id: containerId,
     access_token: token,
   });
+  stage = "published";
 
   // ── 원장을 여기서 쓴다. 답글보다 먼저다. ──────────────────
   //
