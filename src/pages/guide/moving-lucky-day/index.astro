@@ -1,19 +1,20 @@
 ---
 /**
- * "손없는날" — 이사 시리즈. (11월 손없는날·12월 손없는날·2027 손없는날·손없는날 달력·손없는날 뜻·손없는날 이사비용도 이 글)
+ * "손없는날" — 이사 시리즈. (11월 손없는날·12월 손없는날·1월 손없는날·2월 손없는날·3월 손없는날·2027 손없는날·손없는날 달력·손없는날 뜻도 이 글)
  * 근거: 한국천문연구원 음양력 변환으로 받은 음력 달 시작일·일수(rates: lunar-2026.json) → src/lib/moving.ts sonDays().
  * 공휴일 표시는 kr-holidays-2026.json(관공서의 공휴일에 관한 규정). 이사 가격은 공식 출처가 없어 쓰지 않는다 — 견적 비교로 넘긴다.
+ * 뜻·방향: 표준국어대사전 '손'·국립민속박물관 한국민속대백과사전 '손 없는 날'.
  */
 import GuideLayout from "../../../layouts/GuideLayout.astro";
 import AnswerBox from "../../../components/AnswerBox.astro";
 import AdSlot from "../../../components/AdSlot.astro";
-import AffiliateBox from "../../../components/AffiliateBox.astro";
 import lunar from "../../../rates/lunar-2026.json";
 import { sonDays, coveredMonths, type SonDay } from "../../../lib/moving";
 
 const fmt = (d: SonDay) => `${d.day}일(${d.weekday})`;
 const nov = sonDays(2026, 11);
 const dec = sonDays(2026, 12);
+const jan = sonDays(2027, 1); const feb = sonDays(2027, 2); const mar = sonDays(2027, 3); const soon = [{ month: 1, list: jan }, { month: 2, list: feb }, { month: 3, list: mar }];
 const days = (xs: SonDay[]) => xs.map((d) => d.day).join("·");
 const months = coveredMonths().map((m) => ({ ...m, list: sonDays(m.year, m.month) }));
 const lunarOf = (xs: SonDay[]) => {
@@ -25,35 +26,63 @@ const small = lunar.months.find((m) => m.days === 29)!;
 const smallSon = [9, 10, 19, 20, 29];
 
 // 제목·설명은 RSS·사이트맵 메타가 문자열로 읽는다(guide-meta.ts). 숫자는 moving.test.ts 가 sonDays() 와 대조한다.
-const title = "손없는날 — 음력 끝자리 9·0일이고, 2026년 11월은 8·17·18·27·28일, 12월은 7·8·17·18·27·28일입니다";
+const title = "손없는날 — 2026년 11월은 8·17·18·27·28일, 12월은 7·8·17·18·27·28일입니다";
 const description =
-  "손없는날은 음력 날짜 끝자리가 9·0인 날(9·10·19·20·29·30일)을 이사·혼례에 좋다고 보는 민간 풍습입니다. 한국천문연구원 음양력 변환으로 2026년 11월부터 2027년 12월까지 달마다 손없는날을 양력 날짜와 요일로 정리했습니다.";
+  "음력 9·10·19·20·29·30일에 해당하는 손없는날을 한국천문연구원 음양력 변환으로 2026년 11월부터 2027년 12월까지 달마다 양력 날짜와 요일로 정리했습니다.";
 
-const ANSWER = `손없는날은 음력으로 끝자리가 9·0인 날(9·10·19·20·29·30일)입니다. 2026년 11월은 ${days(nov)}일, 12월은 ${days(dec)}일입니다. 음력은 한국천문연구원 음양력 변환으로 확인했습니다. 법적 의미가 없는 풍습이라, 같은 조건으로 날짜만 바꿔 견적을 받아 보면 비교가 쉽습니다.`;
+const ANSWER = `2026년 11월 손없는날은 ${days(nov)}일, 12월은 ${days(dec)}일, 2027년 1월은 ${days(jan)}일입니다. 음력 9·10·19·20·29·30일에 해당하는 날을 한국천문연구원 음양력 변환으로 양력 날짜로 옮겼습니다.`;
+
+const CITES = [
+  { name: "한국천문연구원", url: "https://astro.kasi.re.kr/life/pageView/8" },
+  { name: "국립국어원 표준국어대사전", url: "https://kdict.korean.go.kr/standard/search/searchView.do?wordNo=190967&searchKeywordTo=3" },
+  { name: "국립민속박물관 한국민속대백과사전", url: "https://folkency.nfm.go.kr/topic/detail/8421" },
+  { name: "국가법령정보센터", url: "https://www.law.go.kr/법령/관공서의공휴일에관한규정" },
+];
 
 const QA = [
-  { q: "손없는날은 무슨 뜻인가요?", a: `'손'은 날짜에 따라 방향을 옮겨 다니며 일을 방해한다고 여긴 귀신을 이르는 말이고, 음력 끝자리가 9·0인 날에는 손이 없다고 보는 민간 풍습입니다. 그래서 이사·혼례 날로 골라 왔습니다. 법이나 제도가 정한 날은 아닙니다.` },
-  { q: "2026년 11월 손없는날은 언제인가요?", a: `11월 ${nov.map(fmt).join(", ")}입니다. 음력으로는 ${lunarOf(nov)}에 해당합니다. 주말과 겹치는 날은 ${nov.filter((d) => d.offDay).map((d) => `${d.day}일`).join("·")}이고, 나머지는 평일입니다.` },
-  { q: "음력 30일이 없는 달도 있나요?", a: `있습니다. 음력 한 달은 29일(작은달)이거나 30일(큰달)이라, 작은달에는 30일이 없어 손없는날이 다섯 번입니다. 예를 들어 음력 ${small.lunarYear}년 ${small.lunarMonth}월은 29일까지라 ${smallSon.join("·")}일만 손없는날입니다.` },
-  { q: "손없는날에 이사하면 비용이 더 드나요?", a: `날짜별 이사 가격을 모은 공식 통계는 없어 얼마라고 말할 수 없습니다. 이사 비용은 업체가 날짜·짐 양·거리·층수를 보고 견적으로 정하므로, 같은 조건에서 손없는날과 다른 날을 각각 넣어 견적을 받아 비교하는 것이 확실합니다.` },
+  { q: "손없는날은 무슨 뜻인가요?", a: `표준국어대사전은 '손'을 "날짜에 따라 방향을 달리하여 따라다니면서 사람의 일을 방해한다는 귀신"으로 풀이하고, "9·10·19·20·29·30일은 하늘로 올라가기 때문에 손이 없다고 한다", "이사를 하거나 먼 길을 떠날 때는 손 없는 날과 방향을 택한다"고 적습니다.` },
+  { q: "2026년 11월 손없는날은 언제인가요?", a: `11월 ${nov.map(fmt).join(", ")}입니다. 음력으로는 ${lunarOf(nov)}에 해당합니다. 주말과 겹치는 날은 ${nov.filter((d) => d.offDay).map((d) => `${d.day}일`).join("·")}입니다.` },
+  { q: "2027년 1월 손없는날은 언제인가요?", a: `1월 ${jan.map(fmt).join(", ")}입니다. 음력으로는 ${lunarOf(jan)}에 해당합니다. 주말과 겹치는 날은 ${jan.filter((d) => d.offDay).map((d) => `${d.day}일`).join("·")}입니다.` },
+  { q: "음력 30일이 없는 달도 있나요?", a: `있습니다. 이 글의 표에 실은 음력 달에는 29일까지인 달과 30일까지인 달이 있고, 29일까지인 달에는 30일이 없어 손없는날이 다섯 번입니다. 예를 들어 음력 ${small.lunarYear}년 ${small.lunarMonth}월은 29일까지라 ${smallSon.join("·")}일만 손없는날입니다.` },
 ];
 ---
 
-<GuideLayout title={title} description={description} updated={lunar.verifiedOn} faq={QA}>
+<GuideLayout title={title} description={description} updated="2026-12-21" faq={QA} citations={CITES}>
   <h1>{title}</h1>
   <AnswerBox text={ANSWER} />
 
   <h2>{QA[0].q}</h2>
   <p class="qa-lead">{QA[0].a}</p>
+  <p>방향은 국립민속박물관 한국민속대백과사전이 "음력으로 날짜 끝수에 1이나 2가 들어가는 날은 동쪽, 3이나 4가 들어가는 날은 남쪽, 5나 6이 들어가는 날은 서쪽, 7이나 8이 들어가는 날은 북쪽에 ‘손’이 있으므로 그 방향에서 악귀나 악신이 활동하는 날로 여겨 이날을 피하여 중요한 행사 날을 고르는 데 활용한다", "마지막 9와 0이 들어가는 날은 ‘손’이 하늘에 올라가 있어서 어떤 방위에도 ‘손’이 없으므로 이날도 ‘손 없는 날’이라고 한다"고 설명합니다.</p>
 
   <h2>{QA[1].q}</h2>
   <p class="qa-lead">{QA[1].a}</p>
   <p>12월은 {dec.map(fmt).join(", ")}입니다. 달마다 전체 목록은 아래 표에 있습니다.</p>
 
+  <h2>{QA[2].q}</h2>
+  <p class="qa-lead">{QA[2].a}</p>
+  <h3>2027년 1월 · 2월 · 3월 손없는날</h3>
+  <p>2027년 1~3월은 음력 날짜와 함께 따로 모았습니다. 굵은 날은 토·일요일이거나 관공서의 공휴일에 관한 규정 제2조 제1호~제10호·제3조의 공휴일(2026년 12월 21일 확인)입니다. 선거일(제2조 제10호의2)과 정부가 수시 지정하는 날(제2조 제11호)은 반영하지 않았습니다.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>양력 달</th><th>손없는날</th><th>음력 날짜</th><th>평일만</th></tr></thead>
+      <tbody>
+        {soon.map((m) => (
+          <tr>
+            <th scope="row">2027년 {m.month}월</th>
+            <td>{m.list.map((d, i) => <>{i > 0 && ", "}{d.offDay ? <strong>{fmt(d)}</strong> : fmt(d)}</>)}</td>
+            <td>음력 {lunarOf(m.list)}</td>
+            <td>{m.list.filter((d) => !d.offDay).map((d) => `${d.day}일`).join(", ") || "없음"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
   <AdSlot />
 
   <h2>달별 손없는날 (2026년 11월 ~ 2027년 12월)</h2>
-  <p>양력 날짜와 요일입니다. 굵은 날은 토·일요일이나 공휴일입니다. 음력은 한국천문연구원 음양력 변환에서 받은 달마다의 시작일과 일수로 옮겼고, 확인한 범위(음력 {lunar.months[0].lunarYear}년 {lunar.months[0].lunarMonth}월 ~ {lunar.months.at(-1)!.lunarYear}년 {lunar.months.at(-1)!.lunarMonth}월) 밖의 달은 싣지 않았습니다.</p>
+  <p>양력 날짜와 요일입니다. 굵은 날은 토·일요일이나 공휴일입니다(공휴일 기준은 위와 같습니다). 음력은 한국천문연구원 음양력 변환에서 받은 달마다의 시작일과 일수로 옮겼고, 확인한 범위(음력 {lunar.months[0].lunarYear}년 {lunar.months[0].lunarMonth}월 ~ {lunar.months.at(-1)!.lunarYear}년 {lunar.months.at(-1)!.lunarMonth}월) 밖의 달은 싣지 않았습니다.</p>
   <div class="table-scroll">
     <table>
       <thead><tr><th>양력 달</th><th>손없는날</th><th>평일만</th></tr></thead>
@@ -69,15 +98,12 @@ const QA = [
     </table>
   </div>
 
-  <h2>{QA[2].q}</h2>
-  <p class="qa-lead">{QA[2].a}</p>
-  <p>30일은 큰달에만 있어서, 작은달에는 끝자리 0인 날이 10일·20일 두 번뿐입니다. 위 표는 달마다 실제 일수를 반영했습니다.</p>
-
   <h2>{QA[3].q}</h2>
   <p class="qa-lead">{QA[3].a}</p>
-  <p>견적을 받을 때는 출발·도착 주소와 층수, 엘리베이터·사다리차 필요 여부, 큰 가구·가전 목록, 포장 범위를 똑같이 적어야 날짜에 따른 차이만 볼 수 있습니다. 포장 범위를 정하는 기준은 <a href="/guide/packing-vs-half-packing/">포장이사 반포장이사 차이</a>에, 날짜를 정한 다음 할 일은 <a href="/guide/moving-checklist/">이사 체크리스트</a>에 정리했습니다.</p>
+  <p>29일까지인 달에는 끝수 0인 날이 10일·20일 두 번뿐입니다. 위 표는 달마다 실제 일수를 반영했습니다.</p>
+
+  <p>포장 범위를 정하는 기준은 <a href="/guide/packing-vs-half-packing/">포장이사 반포장이사 차이</a>에, 날짜를 정한 다음 할 일은 <a href="/guide/moving-checklist/">이사 체크리스트</a>에 정리했습니다.</p>
 
   <p>날짜를 정한 뒤 업체에 보낼 조건표와 견적 비교는 <a href="/guide/moving-quote-calculator/">포장이사 비용 견적 계산기</a>에서 만들 수 있습니다.</p>
 
-  <AffiliateBox id="moving-quote" />
 </GuideLayout>

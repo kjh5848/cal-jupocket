@@ -11,6 +11,8 @@ describe("가이드 글 고지 문구는 글의 주제를 따른다", () => {
     ["/guide/minimum-wage/", "labor"],
     ["/guide/moving-quote-calculator/", "contract"],
     ["/guide/move-in-cleaning-quote-calculator/", "service"],
+    ["/guide/moving-lucky-day/", "moving"],
+    ["/guide/moving-contract-cancel/", "contract"],
     ["/guide/없는-글/", "general"],
   ])("%s → %s", (path, topic) => {
     expect(disclaimerTopicFor(path)).toBe(topic);

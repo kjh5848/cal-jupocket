@@ -9,7 +9,7 @@
  */
 import { clusters } from "../data/clusters";
 
-export type DisclaimerTopic = "tax" | "loan" | "finance" | "labor" | "retirement" | "contract" | "service" | "general";
+export type DisclaimerTopic = "tax" | "loan" | "finance" | "labor" | "retirement" | "contract" | "service" | "moving" | "general";
 
 const BY_CLUSTER: Record<string, DisclaimerTopic> = {
   income: "tax",
@@ -21,8 +21,10 @@ const BY_CLUSTER: Record<string, DisclaimerTopic> = {
 };
 
 /** 세금 묶음에 들어 있지만 세금이 아니라 계약 조건을 다루는 글 */
-const CONTRACT_PATHS = new Set(["/guide/moving-quote-calculator/"]);
+const CONTRACT_PATHS = new Set(["/guide/moving-quote-calculator/", "/guide/moving-contract-cancel/"]);
 const SERVICE_PATHS = new Set(["/guide/move-in-cleaning-quote-calculator/"]);
+/** 지방세 묶음에 들어 있지만 세금이 아닌 이사 준비 글 */
+const MOVING_PATHS = new Set(["/guide/moving-checklist/", "/guide/moving-lucky-day/", "/guide/move-in-report/", "/guide/packing-vs-half-packing/"]);
 
 /** money 묶음 안에서 대출·전세·보증을 다루는 글 */
 const LOAN_RE = /(jeonse|wolse|loan|beotimmok|didimdol|dsr|prepay|minus-account)/;
@@ -34,6 +36,7 @@ export function disclaimerTopicFor(path: string): DisclaimerTopic {
   const p = path.endsWith("/") ? path : `${path}/`;
   if (CONTRACT_PATHS.has(p)) return "contract";
   if (SERVICE_PATHS.has(p)) return "service";
+  if (MOVING_PATHS.has(p)) return "moving";
   const id = clusterOf(p);
   if (!id) return "general";
   if (id === "money") return LOAN_RE.test(p) ? "loan" : "finance";
@@ -55,6 +58,8 @@ export const GUIDE_DISCLAIMER: Record<DisclaimerTopic, string> = {
     "이 글은 이사화물 표준약관의 계약금·해제 조항을 이해하기 쉽게 설명한 참고용 콘텐츠이며, 법률 자문이 아닙니다. 표준약관은 권고사항이라 실제 계약서의 내용이 우선하며, 분쟁이 생기면 한국소비자원 등 상담기관이나 전문가에게 확인하시기 바랍니다.",
   service:
     "이 글은 청소 서비스 견적을 받을 때 확인할 항목을 정리한 참고용 콘텐츠이며, 법률 자문이 아닙니다. 실제 작업 범위·금액·책임은 업체와 맺은 계약(견적서)에 따르며, 분쟁이 생기면 한국소비자원 등 상담기관이나 전문가에게 확인하시기 바랍니다.",
+  moving:
+    "이 글은 이사 준비에 참고하도록 정리한 콘텐츠입니다.",
   general:
     "이 글은 제도와 계산 방식을 이해하기 쉽게 설명한 참고용 콘텐츠이며, 법률·세무·금융 자문이 아닙니다. 실제 금액과 자격은 해당 기관의 산정·심사에서 확정되므로, 개별 사안은 그 기관이나 전문가에게 확인하시기 바랍니다.",
 };

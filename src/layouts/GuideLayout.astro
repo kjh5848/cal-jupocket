@@ -41,9 +41,11 @@ interface Props {
    * snippet-structure.test.ts 가 대조한다.
    */
   faq?: { q: string; a: string }[];
+  /** 이 글이 실제로 쓴 출처(Article citation). 없으면 공통 기본값 */
+  citations?: { name: string; url: string }[];
 }
 
-const { title, description, updated, faq } = Astro.props;
+const { title, description, updated, faq, citations } = Astro.props;
 const path = Astro.url.pathname;
 
 /**
@@ -69,7 +71,7 @@ const jsonLd = {
   author: { "@type": "Organization", "@id": ORG_ID(siteUrl), name: "JU포켓", url: siteUrl },
   publisher: { "@type": "Organization", "@id": ORG_ID(siteUrl), name: "JU포켓", url: siteUrl },
   isAccessibleForFree: true,
-  citation: [
+  citation: citations?.map((c) => ({ "@type": "Organization", name: c.name, url: c.url })) ?? [
     { "@type": "Organization", name: "국세청", url: "https://www.nts.go.kr/" },
     { "@type": "Organization", name: "국민연금공단", url: "https://www.nps.or.kr/" },
     { "@type": "WebSite", name: "국가법령정보센터", url: "https://www.law.go.kr/" },

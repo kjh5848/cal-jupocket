@@ -688,7 +688,8 @@ export function thumbFor(path: string): {
   if (!cluster) return null;
   const link = cluster.links.find((l) => norm(l.href) === here)!;
   return {
-    clusterTitle: cluster.title,
+    // 지방세 묶음에 든 이사 글은 태그를 세금 묶음 이름 대신 "이사 준비"로(2026-12-21)
+    clusterTitle: MOVING_PATHS.has(here) ? "이사 준비" : cluster.title,
     icon: link.icon,
     color: clusterColor[cluster.id],
   };
@@ -701,6 +702,17 @@ export interface NextRead {
   /** 지금 글과 다른 주제인가 — 화면에서 "다른 주제" 배지로 구분한다. */
   crossCluster: boolean;
 }
+
+/**
+ * 지방세 묶음에 함께 들어 있지만 세금이 아닌 이사 글(2026-12-21).
+ * 관련 글을 이사 글끼리 고르고, 다른 주제 한 칸은 세금 글 대신 날짜 요일 계산기로 잇는다.
+ */
+const MOVING_PATHS = new Set([
+  "/guide/moving-checklist/", "/guide/moving-lucky-day/", "/guide/move-in-report/",
+  "/guide/moving-quote-calculator/", "/guide/move-in-cleaning-quote-calculator/",
+  "/guide/packing-vs-half-packing/", "/guide/moving-contract-cancel/",
+]);
+const MOVING_CROSS = "/tools/date-day/";
 
 /**
  * 본문을 다 읽은 사람에게 다음에 볼 것을 고른다.
@@ -738,6 +750,27 @@ export function nextReads(path: string, limit = 3): NextRead[] {
       crossCluster: c.id !== cluster.id,
     });
   };
+
+  // 이사 글은 지방세 묶음 안에서도 이사 글끼리 잇고, 다른 주제 칸은 날짜 요일 계산기로 보낸다.
+  if (MOVING_PATHS.has(here)) {
+    const group = cluster.links.filter((l) => MOVING_PATHS.has(norm(l.href)));
+    const gi = group.findIndex((l) => norm(l.href) === here);
+    const g = group.length;
+    for (let k = 1; k <= g && out.length < 1; k++) {
+      const l = group[(gi + k) % g];
+      if (l.kind === "guide") push(l, cluster);
+    }
+    const gcalc = group.find((l) => l.kind === "calc");
+    if (gcalc) push(gcalc, cluster);
+    const dateCluster = clusters.find((c) => c.id === "date");
+    const cross = dateCluster?.links.find((l) => norm(l.href) === MOVING_CROSS);
+    if (dateCluster && cross) push(cross, dateCluster);
+    for (const l of group) {
+      if (out.length >= limit) break;
+      push(l, cluster);
+    }
+    return out;
+  }
 
   // 1) 같은 주제의 다음 글 (순환)
   //
