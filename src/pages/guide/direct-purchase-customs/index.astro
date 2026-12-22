@@ -1,6 +1,6 @@
 ---
 /**
- * "해외직구 관세 기준" — 면세한도 시리즈. (해외직구 관세·면세 150달러·미국 200달러·목록통관·간이신고·합산·납부도 이 글)
+ * "해외직구 관세 기준" — 면세한도 시리즈. (해외직구 관세·면세 150달러·미국 200달러·목록통관·간이신고·납부도 이 글. 합산과세는 direct-purchase-combined-duty 글로 옮김)
  * 근거: 관세법 제94조 제4호·시행규칙 제45조 제2항 제1호(150달러 자가사용 면세), 특송물품 수입통관 사무처리에 관한 고시(관세청고시 제2026-56호) 제9조. rates: customs-2026.json
  */
 import GuideLayout from "../../../layouts/GuideLayout.astro";
@@ -46,5 +46,5 @@ const QA = [
 
   <h2>{QA[2].q}</h2>
   <p class="qa-lead">{QA[2].a}</p>
-  <p>여행하면서 직접 들고 오는 물건은 기준이 다릅니다 — <a href="/guide/duty-free-limit/">면세한도</a>({r.traveler.basicUsd}달러).</p>
+  <p>여행하면서 직접 들고 오는 물건은 기준이 다릅니다 — <a href="/guide/duty-free-limit/">면세한도</a>({r.traveler.basicUsd}달러). 합산과세는 <a href="/guide/direct-purchase-combined-duty/">해외직구 합산과세 구매일 기준</a> 글에 있습니다.</p>
 </GuideLayout>

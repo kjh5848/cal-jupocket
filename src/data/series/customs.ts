@@ -13,5 +13,6 @@ export const customsSeries: Series = {
     { slug: "liquor-duty-free-limit", keyword: "주류 면세한도", label: "주류·담배·향수 면세한도" },
     { slug: "japan-duty-free-limit", keyword: "일본 면세한도", label: "일본 면세한도(한국 입국 기준)" },
     { slug: "direct-purchase-customs", keyword: "해외직구 관세 기준", label: "해외직구 관세 150달러" },
+    { slug: "direct-purchase-combined-duty", keyword: "해외직구 합산과세 구매일", label: "해외직구 합산과세 구매일 기준" },
   ],
 };

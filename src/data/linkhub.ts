@@ -398,6 +398,7 @@ export const hubEntries: HubEntry[] = [
   { no: 371, href: "/guide/move-in-cleaning-quote-calculator/", label: "입주청소 비용 견적 계산기", kind: "calc" },
   { no: 372, href: "/support/housing/", label: "내 지역 주거 지원 찾기 — 월세·이사비·전입·중개보수", kind: "calc" },
   { no: 373, href: "/guide/moving-contract-cancel/", label: "이사 계약금 환불 — 취소 시점·책임별 금액", kind: "guide" },
+  { no: 374, href: "/guide/direct-purchase-combined-duty/", label: "해외직구 합산과세 구매일 기준", kind: "guide" },
 ];
 
 /** 다음에 쓸 번호. 새 글을 추가할 때 이 값을 쓴다. */
@@ -536,6 +537,7 @@ const baseGroups: HubGroup[] = [
       "/guide/liquor-duty-free-limit",
       "/guide/japan-duty-free-limit",
       "/guide/direct-purchase-customs",
+      "/guide/direct-purchase-combined-duty",
     ]),
   },
   {

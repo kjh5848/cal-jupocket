@@ -162,6 +162,7 @@ export const clusters: Cluster[] = [
       { href: "/guide/liquor-duty-free-limit/", title: "주류 면세한도 — 술은 2리터 이하이면서 400달러 이하, 담배 200개비·향수 100mL도 800달러와 따로", kind: "guide", icon: "receipt", year: 2026 },
       { href: "/guide/japan-duty-free-limit/", title: "일본 면세한도 — 일본에서 돌아올 때도 한국 기준 1명당 800달러, 술은 2리터·400달러입니다", kind: "guide", icon: "receipt", year: 2026 },
       { href: "/guide/direct-purchase-customs/", title: "해외직구 관세 기준 — 자가사용 물품은 물품가격 150달러 이하면 관세가 없습니다", kind: "guide", icon: "receipt", year: 2026 },
+      { href: "/guide/direct-purchase-combined-duty/", title: "해외직구 합산과세 구매일 기준 — 같은 해외공급자에게 같은 날짜에 산 과세대상물품을 면세범위내로 나눠 들여올 때", kind: "guide", icon: "receipt", year: 2026 },
     ],
   },
   {
@@ -484,6 +485,7 @@ export const recent: string[] = [
   "/guide/minimum-wage-2027/",
   "/guide/minimum-wage/",
   "/guide/direct-purchase-customs/",
+  "/guide/direct-purchase-combined-duty/",
   "/guide/japan-duty-free-limit/",
   "/guide/liquor-duty-free-limit/",
   "/guide/duty-free-limit/",
