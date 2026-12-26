@@ -164,6 +164,7 @@ export const clusters: Cluster[] = [
       { href: "/guide/direct-purchase-customs/", title: "해외직구 관세 기준 — 자가사용 물품은 물품가격 150달러 이하면 관세가 없습니다", kind: "guide", icon: "receipt", year: 2026 },
       { href: "/guide/direct-purchase-combined-duty/", title: "해외직구 합산과세 구매일 기준 — 같은 해외공급자에게 같은 날짜에 산 과세대상물품을 면세범위내로 나눠 들여올 때", kind: "guide", icon: "receipt", year: 2026 },
       { href: "/guide/direct-purchase-supplement-limit/", title: "해외직구 영양제 주문 갯수 — 건강기능식품의 자가사용 인정기준은 총 6병입니다", kind: "guide", icon: "receipt", year: 2026 },
+      { href: "/guide/direct-purchase-electronics-quantity/", title: "해외직구 전자제품 2개 — 개인이 사용할 목적으로 반입하는 기자재의 적합성평가 면제 수량은 1대입니다(반입일부터 1년 이내에 판매하는 경우는 제외)", kind: "guide", icon: "receipt", year: 2026 },
     ],
   },
   {
@@ -488,6 +489,7 @@ export const recent: string[] = [
   "/guide/direct-purchase-customs/",
   "/guide/direct-purchase-combined-duty/",
   "/guide/direct-purchase-supplement-limit/",
+  "/guide/direct-purchase-electronics-quantity/",
   "/guide/japan-duty-free-limit/",
   "/guide/liquor-duty-free-limit/",
   "/guide/duty-free-limit/",

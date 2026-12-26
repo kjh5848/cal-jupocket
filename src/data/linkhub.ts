@@ -400,6 +400,7 @@ export const hubEntries: HubEntry[] = [
   { no: 373, href: "/guide/moving-contract-cancel/", label: "이사 계약금 환불 — 취소 시점·책임별 금액", kind: "guide" },
   { no: 374, href: "/guide/direct-purchase-combined-duty/", label: "해외직구 합산과세 구매일 기준", kind: "guide" },
   { no: 375, href: "/guide/direct-purchase-supplement-limit/", label: "해외직구 영양제 주문 갯수", kind: "guide" },
+  { no: 376, href: "/guide/direct-purchase-electronics-quantity/", label: "해외직구 전자제품 2개", kind: "guide" },
 ];
 
 /** 다음에 쓸 번호. 새 글을 추가할 때 이 값을 쓴다. */
@@ -540,6 +541,7 @@ const baseGroups: HubGroup[] = [
       "/guide/direct-purchase-customs",
       "/guide/direct-purchase-combined-duty",
       "/guide/direct-purchase-supplement-limit",
+      "/guide/direct-purchase-electronics-quantity",
     ]),
   },
   {
