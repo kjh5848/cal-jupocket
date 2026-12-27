@@ -22,5 +22,6 @@ export const movingSeries: Series = {
     { slug: "move-in-report", keyword: "전입신고 확정일자", label: "전입신고 확정일자 — 14일·기한" },
     { slug: "packing-vs-half-packing", keyword: "포장이사 반포장이사 차이", label: "포장이사 반포장이사 차이" },
     { slug: "moving-contract-cancel", keyword: "이사 계약금 환불", label: "이사 계약금 환불 — 취소 시점·책임별 금액" },
+    { slug: "moving-maintenance-fee-settlement", keyword: "이사 관리비 정산 언제", label: "이사 관리비 정산 — 납부·중간정산" },
   ],
 };

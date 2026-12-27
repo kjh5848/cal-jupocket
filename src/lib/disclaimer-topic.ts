@@ -24,7 +24,7 @@ const BY_CLUSTER: Record<string, DisclaimerTopic> = {
 const CONTRACT_PATHS = new Set(["/guide/moving-quote-calculator/", "/guide/moving-contract-cancel/"]);
 const SERVICE_PATHS = new Set(["/guide/move-in-cleaning-quote-calculator/"]);
 /** 지방세 묶음에 들어 있지만 세금이 아닌 이사 준비 글 */
-const MOVING_PATHS = new Set(["/guide/moving-checklist/", "/guide/moving-lucky-day/", "/guide/move-in-report/", "/guide/packing-vs-half-packing/"]);
+const MOVING_PATHS = new Set(["/guide/moving-checklist/", "/guide/moving-lucky-day/", "/guide/move-in-report/", "/guide/packing-vs-half-packing/", "/guide/moving-maintenance-fee-settlement/"]);
 
 /** money 묶음 안에서 대출·전세·보증을 다루는 글 */
 const LOAN_RE = /(jeonse|wolse|loan|beotimmok|didimdol|dsr|prepay|minus-account)/;

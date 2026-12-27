@@ -101,11 +101,13 @@ describe("이사 글", () => {
     "/guide/moving-checklist/", "/guide/moving-lucky-day/", "/guide/move-in-report/",
     "/guide/moving-quote-calculator/", "/guide/move-in-cleaning-quote-calculator/",
     "/guide/packing-vs-half-packing/", "/guide/moving-contract-cancel/",
+    "/guide/moving-maintenance-fee-settlement/",
   ];
   const allowed = new Set([...MOVING, "/tools/date-day/"]);
   it.each([
     "/guide/moving-checklist/", "/guide/moving-lucky-day/", "/guide/move-in-report/",
     "/guide/packing-vs-half-packing/", "/guide/moving-contract-cancel/",
+    "/guide/moving-maintenance-fee-settlement/",
   ])("%s — 이사 글은 세금 글·세금 계산기를 권하지 않는다", (path) => {
     for (const r of nextReads(path)) {
       expect(allowed.has(r.link.href), `${path} → ${r.link.href}`).toBe(true);

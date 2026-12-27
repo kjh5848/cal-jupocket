@@ -289,6 +289,7 @@ export const clusters: Cluster[] = [
       { href: "/guide/move-in-cleaning-quote-calculator/", title: "입주청소 비용 견적 계산기", kind: "calc", icon: "calculator", blurb: "청소 범위 조건표 만들기·받은 견적 항목별 비교" },
       { href: "/guide/packing-vs-half-packing/", title: "포장이사 반포장이사 차이 — 짐 양·시간·일손으로 고르기", kind: "guide", icon: "home" },
       { href: "/guide/moving-contract-cancel/", title: "이사 계약금 환불 — 취소 시점·책임별 금액 표", kind: "guide", icon: "home" },
+      { href: "/guide/moving-maintenance-fee-settlement/", title: "이사 관리비 정산 — 납부·중간정산·충당금·예치금", kind: "guide", icon: "home" },
     ],
   },
   {
@@ -423,6 +424,7 @@ export const recent: string[] = [
   "/guide/move-in-cleaning-quote-calculator/",
   "/guide/moving-quote-calculator/",
   "/guide/moving-contract-cancel/",
+  "/guide/moving-maintenance-fee-settlement/",
   "/guide/packing-vs-half-packing/",
   "/guide/move-in-report/",
   "/guide/moving-checklist/",
@@ -717,6 +719,7 @@ const MOVING_PATHS = new Set([
   "/guide/moving-checklist/", "/guide/moving-lucky-day/", "/guide/move-in-report/",
   "/guide/moving-quote-calculator/", "/guide/move-in-cleaning-quote-calculator/",
   "/guide/packing-vs-half-packing/", "/guide/moving-contract-cancel/",
+  "/guide/moving-maintenance-fee-settlement/",
 ]);
 const MOVING_CROSS = "/tools/date-day/";
 
