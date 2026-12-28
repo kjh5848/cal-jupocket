@@ -16,5 +16,6 @@ export const customsSeries: Series = {
     { slug: "direct-purchase-combined-duty", keyword: "해외직구 합산과세 구매일", label: "해외직구 합산과세 구매일 기준" },
     { slug: "direct-purchase-supplement-limit", keyword: "해외직구 영양제 주문 갯수", label: "해외직구 영양제 주문 갯수" },
     { slug: "direct-purchase-electronics-quantity", keyword: "해외직구 전자제품 2개", label: "해외직구 전자제품 2개" },
+    { slug: "direct-purchase-perfume-100ml", keyword: "해외직구 향수 100ml 관세", label: "해외직구 향수 100ml 관세" },
   ],
 };

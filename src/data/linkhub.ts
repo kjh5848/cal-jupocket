@@ -402,6 +402,7 @@ export const hubEntries: HubEntry[] = [
   { no: 375, href: "/guide/direct-purchase-supplement-limit/", label: "해외직구 영양제 주문 갯수", kind: "guide" },
   { no: 376, href: "/guide/direct-purchase-electronics-quantity/", label: "해외직구 전자제품 2개", kind: "guide" },
   { no: 377, href: "/guide/moving-maintenance-fee-settlement/", label: "이사 관리비 정산 언제", kind: "guide" },
+  { no: 378, href: "/guide/direct-purchase-perfume-100ml/", label: "해외직구 향수 100ml 관세", kind: "guide" },
 ];
 
 /** 다음에 쓸 번호. 새 글을 추가할 때 이 값을 쓴다. */
@@ -543,6 +544,7 @@ const baseGroups: HubGroup[] = [
       "/guide/direct-purchase-combined-duty",
       "/guide/direct-purchase-supplement-limit",
       "/guide/direct-purchase-electronics-quantity",
+      "/guide/direct-purchase-perfume-100ml",
     ]),
   },
   {
