@@ -26,6 +26,9 @@ const SERVICE_PATHS = new Set(["/guide/move-in-cleaning-quote-calculator/"]);
 /** 지방세 묶음에 들어 있지만 세금이 아닌 이사 준비 글 */
 const MOVING_PATHS = new Set(["/guide/moving-checklist/", "/guide/moving-lucky-day/", "/guide/move-in-report/", "/guide/packing-vs-half-packing/", "/guide/moving-maintenance-fee-settlement/"]);
 
+/** money 묶음에 있지만 이자·수수료 계산이 아니라 제도를 다루는 글 */
+const GENERAL_PATHS = new Set(["/guide/overseas-payment-cancel-difference/"]);
+
 /** money 묶음 안에서 대출·전세·보증을 다루는 글 */
 const LOAN_RE = /(jeonse|wolse|loan|beotimmok|didimdol|dsr|prepay|minus-account)/;
 
@@ -37,6 +40,7 @@ export function disclaimerTopicFor(path: string): DisclaimerTopic {
   if (CONTRACT_PATHS.has(p)) return "contract";
   if (SERVICE_PATHS.has(p)) return "service";
   if (MOVING_PATHS.has(p)) return "moving";
+  if (GENERAL_PATHS.has(p)) return "general";
   const id = clusterOf(p);
   if (!id) return "general";
   if (id === "money") return LOAN_RE.test(p) ? "loan" : "finance";

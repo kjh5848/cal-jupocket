@@ -123,6 +123,16 @@ export const calcNext: Record<string, CalcCta & { href: string }> = {
   },
 };
 
+/** 묶음 순서로는 다른 주제의 계산기가 잡히는 글. 그 글만 도착지를 정한다. */
+const ctaByPath: Record<string, CalcCta & { href: string }> = {
+  "/guide/overseas-payment-cancel-difference/": {
+    href: "/tools/overseas-payment-fee/",
+    q: "해외에서 카드로 결제하면 수수료가 얼마나 붙을까?",
+    sub: "외화 금액·환율·수수료율로 카드·현금 환전·원화결제를 비교합니다.",
+    label: "해외결제 수수료 계산기",
+  },
+};
+
 const norm = (p: string) => (p.endsWith("/") ? p : `${p}/`);
 
 /** 계산기 페이지의 다음 단계 버튼. 등록 안 된 계산기는 null. */
@@ -139,6 +149,7 @@ export function nextFor(path: string): (CalcCta & { href: string }) | null {
  */
 export function ctaFor(path: string): (CalcCta & { href: string }) | null {
   const here = norm(path);
+  if (ctaByPath[here]) return ctaByPath[here];
   for (const c of clusters) {
     const i = c.links.findIndex((l) => norm(l.href) === here);
     if (i < 0) continue;

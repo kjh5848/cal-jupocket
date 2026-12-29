@@ -350,6 +350,7 @@ export const clusters: Cluster[] = [
       { href: "/tools/loss-recovery/", title: "손실 원금 복구 계산기", kind: "calc", icon: "chart", blurb: "원금·평가액(또는 손실률) → 원금까지 필요한 상승률·부족한 금액·회복 기간, 날짜별 종가로 최대 낙폭" },
       { href: "/tools/debt-payoff/", title: "부채 상환 계획 계산기", kind: "calc", icon: "calculator", blurb: "빚 여러 개 · 한 달 예산 → 눈사태·눈덩이 순서로 다 갚는 달·총 이자" },
       { href: "/tools/card-installment/", title: "카드 할부 수수료 계산기", kind: "calc", icon: "calculator", blurb: "결제 금액·개월·수수료율 → 회차별 수수료·부분무이자" },
+      { href: "/guide/overseas-payment-cancel-difference/", title: "해외결제 취소 차액", kind: "guide", icon: "coins", year: 2026 },
       { href: "/tools/overseas-payment-fee/", title: "해외결제 수수료 계산기", kind: "calc", icon: "calculator", blurb: "외화 금액·환율·수수료율 → 현금 환전·카드·원화결제·충전 카드 비교" },
       { href: "/guide/prepayment-fee/", title: "중도상환수수료 계산 — 갚는 원금 × 약정 요율 × 남은 날 ÷ 부과기간, 계약 3년이 지나면 0원입니다", kind: "guide", icon: "coins", year: 2026 },
       { href: "/guide/prepayment-fee-calculator/", title: "중도상환수수료 계산기", kind: "calc", icon: "calculator", blurb: "갚을 원금·요율·실행일·상환일 → 수수료·0원이 되는 날" },
@@ -494,6 +495,7 @@ export const recent: string[] = [
   "/guide/direct-purchase-supplement-limit/",
   "/guide/direct-purchase-electronics-quantity/",
   "/guide/direct-purchase-perfume-100ml/",
+  "/guide/overseas-payment-cancel-difference/",
   "/guide/japan-duty-free-limit/",
   "/guide/liquor-duty-free-limit/",
   "/guide/duty-free-limit/",
@@ -725,6 +727,10 @@ const MOVING_PATHS = new Set([
 ]);
 const MOVING_CROSS = "/tools/date-day/";
 
+/** 돈·금융 묶음에 있지만 대출·이자가 아닌 해외결제 글 — 해외결제 계산기와 해외직구 글로 잇는다. */
+const OVERSEAS_PATHS = new Set(["/guide/overseas-payment-cancel-difference/"]);
+const OVERSEAS_NEXT = ["/tools/overseas-payment-fee/", "/guide/direct-purchase-customs/", "/guide/direct-purchase-combined-duty/"];
+
 /**
  * 본문을 다 읽은 사람에게 다음에 볼 것을 고른다.
  *
@@ -779,6 +785,15 @@ export function nextReads(path: string, limit = 3): NextRead[] {
     for (const l of group) {
       if (out.length >= limit) break;
       push(l, cluster);
+    }
+    return out;
+  }
+
+  if (OVERSEAS_PATHS.has(here)) {
+    for (const href of OVERSEAS_NEXT) {
+      const c = clusters.find((x) => x.links.some((l) => norm(l.href) === href));
+      const l = c?.links.find((x) => norm(x.href) === href);
+      if (c && l) push(l, c);
     }
     return out;
   }
